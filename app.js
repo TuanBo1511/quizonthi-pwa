@@ -15,11 +15,14 @@ const settingsButton = document.querySelector("#quiz-settings-button");
 const toast = document.querySelector("#toast");
 const savedTheme = localStorage.getItem("quizonthi-theme") === "dark" ? "dark" : "light";
 const savedLanguage = localStorage.getItem("quizonthi-language") === "en" ? "en" : "vi";
+const savedSoundEnabled = localStorage.getItem("quizonthi-sound") !== "false";
+const correctAnswerAudio = new Audio("./sound.mp3");
+correctAnswerAudio.preload = "auto";
 document.body.dataset.theme = savedTheme;
 document.querySelector('meta[name="theme-color"]').content = savedTheme === "dark" ? "#0b1220" : "#eff6ff";
 const state = {
   files: [],
-  settings: { shuffleQuestions: false, shuffleAnswers: false, autoAdvance: 0, theme: savedTheme, language: savedLanguage },
+  settings: { shuffleQuestions: false, shuffleAnswers: false, autoAdvance: 0, theme: savedTheme, language: savedLanguage, soundEnabled: savedSoundEnabled },
   session: null,
   screen: "home",
   review: false,
@@ -81,13 +84,19 @@ function notify(message) {
 }
 
 function playAnswerSound(isCorrect) {
+  if (!state.settings.soundEnabled) return;
+  if (isCorrect) {
+    correctAnswerAudio.currentTime = 0;
+    correctAnswerAudio.play().catch(() => {
+      notify(tr("Không phát được âm thanh đáp án.", "Could not play the answer sound."));
+    });
+    return;
+  }
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass) return;
   if (!answerAudioContext) answerAudioContext = new AudioContextClass();
   const context = answerAudioContext;
-  const note = isCorrect
-    ? { frequency: 1568, duration: 0.38, partials: [[1, 0.052], [2, 0.012], [3, 0.003]] }
-    : { frequency: 220, duration: 0.2, partials: [[1, 0.065], [2.4, 0.018]] };
+  const note = { frequency: 220, duration: 0.2, partials: [[1, 0.065], [2.4, 0.018]] };
   const play = () => {
     const now = context.currentTime;
     for (const [ratio, volume] of note.partials) {
@@ -785,6 +794,7 @@ function openSettings() {
       <button class="icon-button" type="button" data-close-settings aria-label="${tr("Đóng cài đặt", "Close settings")}">×</button>
     </div>
     <div class="settings-dialog-body">
+      <label class="check-row"><input id="sound-enabled" type="checkbox" ${state.settings.soundEnabled ? "checked" : ""}> ${tr("Âm thanh đáp án", "Answer sounds")}</label>
       <div>
         <label class="field-label" for="quiz-theme">${tr("Giao diện", "Theme")}</label>
         <select id="quiz-theme" class="select">
@@ -822,6 +832,10 @@ function openSettings() {
     state.settings.autoAdvance = seconds;
     state.session.autoAdvance = seconds;
     renderQuiz();
+  });
+  dialog.querySelector("#sound-enabled").addEventListener("change", (event) => {
+    state.settings.soundEnabled = event.currentTarget.checked;
+    localStorage.setItem("quizonthi-sound", String(state.settings.soundEnabled));
   });
   dialog.querySelector("#quiz-theme").addEventListener("change", (event) => {
     const theme = event.currentTarget.value === "dark" ? "dark" : "light";

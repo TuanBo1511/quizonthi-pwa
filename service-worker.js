@@ -1,9 +1,10 @@
-const CACHE_NAME = "quizonthi-shell-v40";
+const CACHE_NAME = "quizonthi-shell-v41";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./sound.mp3",
   "./spellcheck.js",
   "./spellcheck/vi_VN.dic",
   "./manifest.webmanifest",
