@@ -639,14 +639,15 @@ function renderQuiz() {
   const wrong = wrongCount();
   const parts = new Map();
   session.questions.forEach((item, questionIndex) => {
-    if (!item.partNumber) return;
-    const part = parts.get(item.partNumber) || { partNumber: item.partNumber, count: 0, completed: 0, questionIndices: [] };
+    const partNumber = item.partNumber || 0;
+    const part = parts.get(partNumber) || { partNumber, count: 0, completed: 0, questionIndices: [] };
     part.count += 1;
     part.questionIndices.push(questionIndex);
     if (session.answers[questionIndex] !== null) part.completed += 1;
-    parts.set(item.partNumber, part);
+    parts.set(partNumber, part);
   });
-  const activePart = question.partNumber ? parts.get(question.partNumber) : null;
+  const activePart = parts.get(question.partNumber || 0);
+  const activePartName = activePart.partNumber ? `Phần ${activePart.partNumber}` : "bài làm";
   const activePartQuestionButtons = activePart ? activePart.questionIndices.map((questionIndex, partQuestionIndex) => {
     const status = isCorrect(questionIndex) ? "correct" : isWrong(questionIndex) ? "wrong" : "pending";
     const statusLabel = status === "correct" ? "đúng" : status === "wrong" ? "sai" : "chưa làm";
@@ -663,10 +664,10 @@ function renderQuiz() {
   const activePartProgress = activePart ? `
     <div class="quiz-current-part">
       ${activePartHeading}
-      <div class="quiz-current-question-strip" role="group" aria-label="Câu hỏi trong Phần ${activePart.partNumber}">
+      <div class="quiz-current-question-strip" role="group" aria-label="Danh sách câu hỏi của ${activePartName}">
         ${activePartQuestionButtons}
       </div>
-      <div class="quiz-part-progress-track" role="progressbar" aria-label="Tiến độ Phần ${activePart.partNumber}: ${activePart.completed}/${activePart.count} câu"
+      <div class="quiz-part-progress-track" role="progressbar" aria-label="Tiến độ ${activePartName}: ${activePart.completed}/${activePart.count} câu"
         aria-valuemin="0" aria-valuemax="${activePart.count}" aria-valuenow="${activePart.completed}">
         <div class="quiz-part-progress-value" style="width:${activePart.completed / activePart.count * 100}%"></div>
       </div>
