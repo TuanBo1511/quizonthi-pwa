@@ -641,17 +641,15 @@ function renderQuiz() {
     if (session.answers[questionIndex] !== null) part.completed += 1;
     parts.set(item.partNumber, part);
   });
-  const partButtons = [...parts.values()].sort((left, right) => left.partNumber - right.partNumber).map((part) => `
-    <div class="quiz-part-item">
-      <button class="button ${question.partNumber === part.partNumber ? "button-soft" : "button-outline"} quiz-part-button"
-        type="button" data-part-start="${part.firstIndex}" aria-pressed="${question.partNumber === part.partNumber}">
-        Phần ${part.partNumber} (đã làm ${part.completed}/${part.count} câu)
-      </button>
-      <div class="quiz-part-progress-track" role="progressbar" aria-label="Tiến độ Phần ${part.partNumber}: ${part.completed}/${part.count} câu"
-        aria-valuemin="0" aria-valuemax="${part.count}" aria-valuenow="${part.completed}">
-        <div class="quiz-part-progress-value" style="width:${part.completed / part.count * 100}%"></div>
+  const activePart = question.partNumber ? parts.get(question.partNumber) : null;
+  const activePartProgress = parts.size > 1 && activePart ? `
+    <div class="quiz-current-part">
+      <div class="quiz-current-part-summary"><strong>Phần ${activePart.partNumber}</strong><span>Đã làm ${activePart.completed}/${activePart.count} câu</span></div>
+      <div class="quiz-part-progress-track" role="progressbar" aria-label="Tiến độ Phần ${activePart.partNumber}: ${activePart.completed}/${activePart.count} câu"
+        aria-valuemin="0" aria-valuemax="${activePart.count}" aria-valuenow="${activePart.completed}">
+        <div class="quiz-part-progress-value" style="width:${activePart.completed / activePart.count * 100}%"></div>
       </div>
-    </div>`).join("");
+    </div>` : "";
 
   app.innerHTML = `
     <div class="quiz-layout">
@@ -674,10 +672,10 @@ function renderQuiz() {
           ${explanationImages ? `<div class="explanation-images">${explanationImages}</div>` : ""}
         </div>
         <div class="quiz-controls">
+          ${activePartProgress}
           <button class="button button-outline" id="previous-question" type="button" ${previous < 0 ? "disabled" : ""}>← Trước</button>
           ${state.review ? '<button class="button button-outline" id="controls-result" type="button">Kết quả</button>' : `<button class="button button-warning" id="retry-question" type="button" ${missed ? "" : "disabled"}>Làm lại câu sai (${wrong})</button>`}
           <button class="button button-primary" id="next-question" type="button" ${next < 0 ? "disabled" : ""}>Sau →</button>
-          ${parts.size > 1 ? `<div class="quiz-part-controls" role="group" aria-label="Chuyển phần câu hỏi">${partButtons}</div>` : ""}
         </div>
       </section>
     </div>`;
@@ -685,9 +683,6 @@ function renderQuiz() {
   app.querySelectorAll("[data-option]").forEach((button) => button.addEventListener("click", () => chooseOption(Number(button.dataset.option))));
   app.querySelector("#previous-question").addEventListener("click", () => moveQuestion(-1));
   app.querySelector("#next-question").addEventListener("click", () => moveQuestion(1));
-  app.querySelectorAll("[data-part-start]").forEach((button) => {
-    button.addEventListener("click", () => goTo(Number(button.dataset.partStart)));
-  });
   if (state.review) {
     app.querySelector("#controls-result").addEventListener("click", renderResult);
     app.querySelector("#filter-all").addEventListener("click", () => setReviewFilter("all"));
@@ -768,15 +763,24 @@ function openQuestionIndex(settingsDialog) {
     const partNumber = question.partNumber || 0;
     let group = groups.find((item) => item.partNumber === partNumber);
     if (!group) {
-      group = { partNumber, indices: [] };
+      group = { partNumber, indices: [], completed: 0 };
       groups.push(group);
     }
     group.indices.push(index);
+    if (state.session.answers[index] !== null) group.completed += 1;
   });
   groups.sort((left, right) => left.partNumber - right.partNumber);
   const sections = groups.map((group) => `
     <section class="question-index-section">
-      ${group.partNumber ? `<h3>Phần ${group.partNumber}</h3>` : ""}
+      ${group.partNumber ? `
+        <button class="question-index-part-button" type="button" data-index-question="${group.indices[0]}"
+          aria-label="Đi đến Phần ${group.partNumber}, đã làm ${group.completed}/${group.indices.length} câu">
+          <span class="question-index-part-summary"><strong>Phần ${group.partNumber}</strong><span>Đã làm ${group.completed}/${group.indices.length} câu</span></span>
+          <span class="quiz-part-progress-track" role="progressbar" aria-label="Tiến độ Phần ${group.partNumber}: ${group.completed}/${group.indices.length} câu"
+            aria-valuemin="0" aria-valuemax="${group.indices.length}" aria-valuenow="${group.completed}">
+            <span class="quiz-part-progress-value" style="width:${group.completed / group.indices.length * 100}%"></span>
+          </span>
+        </button>` : ""}
       <div class="question-grid">
         ${group.indices.map((index) => {
           const status = isCorrect(index) ? "correct" : isWrong(index) ? "wrong" : "pending";
