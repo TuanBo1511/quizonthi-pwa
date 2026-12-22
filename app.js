@@ -633,6 +633,18 @@ function renderQuiz() {
   const next = findAllowed(index, 1);
   const missed = missedCount();
   const wrong = wrongCount();
+  const parts = new Map();
+  session.questions.forEach((item, questionIndex) => {
+    if (!item.partNumber) return;
+    const part = parts.get(item.partNumber) || { partNumber: item.partNumber, count: 0, firstIndex: questionIndex };
+    part.count += 1;
+    parts.set(item.partNumber, part);
+  });
+  const partButtons = [...parts.values()].sort((left, right) => left.partNumber - right.partNumber).map((part) => `
+    <button class="button ${question.partNumber === part.partNumber ? "button-soft" : "button-outline"} quiz-part-button"
+      type="button" data-part-start="${part.firstIndex}" aria-pressed="${question.partNumber === part.partNumber}">
+      Phần ${part.partNumber} (${part.count} câu)
+    </button>`).join("");
 
   app.innerHTML = `
     <div class="quiz-layout">
@@ -668,6 +680,7 @@ function renderQuiz() {
           <button class="button button-outline" id="previous-question" type="button" ${previous < 0 ? "disabled" : ""}>← Trước</button>
           ${state.review ? '<button class="button button-outline" id="controls-result" type="button">Kết quả</button>' : `<button class="button button-warning" id="retry-question" type="button" ${missed ? "" : "disabled"}>Làm lại câu sai (${wrong})</button>`}
           <button class="button button-primary" id="next-question" type="button" ${next < 0 ? "disabled" : ""}>Sau →</button>
+          ${parts.size > 1 ? `<div class="quiz-part-controls" role="group" aria-label="Chuyển phần câu hỏi">${partButtons}</div>` : ""}
         </div>
       </section>
     </div>`;
@@ -675,6 +688,9 @@ function renderQuiz() {
   app.querySelectorAll("[data-option]").forEach((button) => button.addEventListener("click", () => chooseOption(Number(button.dataset.option))));
   app.querySelector("#previous-question").addEventListener("click", () => moveQuestion(-1));
   app.querySelector("#next-question").addEventListener("click", () => moveQuestion(1));
+  app.querySelectorAll("[data-part-start]").forEach((button) => {
+    button.addEventListener("click", () => goTo(Number(button.dataset.partStart)));
+  });
   app.querySelector("#home-button").addEventListener("click", quitToHome);
   if (state.review) {
     app.querySelector("#back-result").addEventListener("click", renderResult);

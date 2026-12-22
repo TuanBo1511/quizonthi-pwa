@@ -134,6 +134,8 @@ h2 { letter-spacing: -.025em; }
 .explanation { margin: 7px 3px 15px; color: var(--muted); line-height: 1.6; white-space: pre-wrap; }
 .quiz-controls { display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 8px; margin-top: 12px; padding: 10px; background: var(--surface-muted); border: 1px solid var(--line); border-radius: 15px; }
 .quiz-controls .button { min-width: 0; padding: 0 10px; min-height: 42px; font-size: 13px; }
+.quiz-part-controls { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding-top: 2px; }
+.quiz-controls .quiz-part-button { flex: 1 1 150px; min-height: 40px; font-size: 12px; }
 .result-card { max-width: 760px; margin: 20px auto; padding: clamp(22px, 5vw, 44px); text-align: center; }
 .result-score { margin: 10px 0 0; color: var(--blue); font-size: clamp(58px, 12vw, 88px); font-weight: 800; letter-spacing: -.06em; line-height: 1.1; }
 .result-subtitle { color: var(--muted); }
