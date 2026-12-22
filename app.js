@@ -655,12 +655,14 @@ function renderQuiz() {
       data-current-part-question="${questionIndex}" aria-label="Câu ${questionNumber}, ${statusLabel}"
       ${questionIndex === index ? 'aria-current="step"' : ""}>${questionNumber}</button>`;
   }).join("") : "";
-  const activePartProgress = parts.size > 1 && activePart ? `
+  const activePartHeading = parts.size > 1 && activePart ? `
+    <button class="quiz-current-part-heading" id="current-part-index-button" type="button"
+      aria-label="Mở mục lục câu hỏi, Phần ${activePart.partNumber}: đã làm ${activePart.completed}/${activePart.count} câu">
+      <div class="quiz-current-part-summary"><strong>Phần ${activePart.partNumber}</strong><span>Đã làm ${activePart.completed}/${activePart.count} câu</span></div>
+    </button>` : "";
+  const activePartProgress = activePart ? `
     <div class="quiz-current-part">
-      <button class="quiz-current-part-heading" id="current-part-index-button" type="button"
-        aria-label="Mở mục lục câu hỏi, Phần ${activePart.partNumber}: đã làm ${activePart.completed}/${activePart.count} câu">
-        <div class="quiz-current-part-summary"><strong>Phần ${activePart.partNumber}</strong><span>Đã làm ${activePart.completed}/${activePart.count} câu</span></div>
-      </button>
+      ${activePartHeading}
       <div class="quiz-current-question-strip" role="group" aria-label="Câu hỏi trong Phần ${activePart.partNumber}">
         ${activePartQuestionButtons}
       </div>
