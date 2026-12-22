@@ -121,7 +121,6 @@ function renderHome() {
     <section class="home-heading">
       <p class="eyebrow">Học nhẹ nhàng, nhớ lâu hơn</p>
       <h1>Luyện tập trắc nghiệm</h1>
-      <p class="intro">Chọn file Word của bạn, Quizonthi sẽ nhận diện câu hỏi, đáp án và hình ảnh để tạo bài luyện tập ngay trên thiết bị.</p>
     </section>
     <div class="home-grid">
       <section class="card panel">
