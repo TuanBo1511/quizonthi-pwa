@@ -1,4 +1,4 @@
-const CACHE_NAME = "quizonthi-shell-v16";
+const CACHE_NAME = "quizonthi-shell-v17";
 const APP_SHELL = [
   "./",
   "./index.html",

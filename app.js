@@ -14,12 +14,11 @@ const installButton = document.querySelector("#install-button");
 const settingsButton = document.querySelector("#quiz-settings-button");
 const toast = document.querySelector("#toast");
 const savedTheme = localStorage.getItem("quizonthi-theme") === "dark" ? "dark" : "light";
-const savedQuestionNav = localStorage.getItem("quizonthi-question-nav") !== "false";
 document.body.dataset.theme = savedTheme;
 document.querySelector('meta[name="theme-color"]').content = savedTheme === "dark" ? "#0b1220" : "#eff6ff";
 const state = {
   files: [],
-  settings: { shuffleQuestions: false, shuffleAnswers: false, autoAdvance: 0, theme: savedTheme, showQuestionNav: savedQuestionNav },
+  settings: { shuffleQuestions: false, shuffleAnswers: false, autoAdvance: 0, theme: savedTheme },
   session: null,
   screen: "home",
   review: false,
@@ -94,14 +93,18 @@ function totalQuestions() {
 }
 
 function getQuestionPool() {
-  return state.files.flatMap((file) => file.questions);
+  const files = state.files.filter((file) => file.questions.length);
+  const hasParts = files.length > 1;
+  return files.flatMap((file, index) => file.questions.map((question) => ({
+    ...question,
+    partNumber: hasParts ? index + 1 : null
+  })));
 }
 
 function renderHome() {
   state.screen = "home";
   settingsButton.hidden = true;
   installButton.hidden = !state.installPrompt && !isAppleMobile;
-  app.classList.remove("hide-question-nav");
   cancelTimer();
   const total = totalQuestions();
   const fileRows = state.files.map((file, index) => `
@@ -588,12 +591,6 @@ function renderQuiz() {
   const question = session.questions[index];
   const answer = session.answers[index];
   const reveal = answer !== null || state.review;
-  const visibleIndices = session.questions.map((_, i) => i).filter((i) =>
-    state.reviewFilter !== "missed" || !isCorrect(i));
-  const chips = visibleIndices.map((i) => {
-    const status = isCorrect(i) ? "correct" : isWrong(i) ? "wrong" : "";
-    return `<button type="button" class="question-chip ${status} ${i === index ? "current" : ""}" data-question="${i}" aria-label="Câu ${i + 1}">${i + 1}</button>`;
-  }).join("");
   const options = question.options.map((option, optionIndex) => {
     let status = "";
     let letter = LETTERS[optionIndex];
@@ -639,23 +636,22 @@ function renderQuiz() {
 
   app.innerHTML = `
     <div class="quiz-layout">
-      <aside class="card quiz-sidebar">
-        <h2>Mục lục câu hỏi</h2>
-        <div class="progress-caption">Đã làm ${completedCount()}/${n} câu</div>
-        <div class="progress-track"><div class="progress-value" style="width:${n ? completedCount() / n * 100 : 0}%"></div></div>
-        <div class="score-caption">✓ ${correctCount()} đúng &nbsp; × ${wrongCount()} sai</div>
-        <nav class="question-nav" aria-label="Chuyển đến câu hỏi">${chips}</nav>
-        <div class="sidebar-actions">
-          ${state.review ? '<button class="button button-outline button-block" id="back-result" type="button">← Về kết quả</button>' : '<button class="button button-primary button-block" id="submit-quiz" type="button">Nộp bài</button>'}
-          <button class="button button-outline button-block" id="home-button" type="button">Về trang chủ</button>
-        </div>
-      </aside>
       <section class="quiz-main">
         <div class="quiz-header">
           <h1 class="question-number">Câu ${index + 1} / ${n}</h1>
           <span class="badge">${state.review ? "Xem lại bài làm" : escapeText(session.title)}</span>
           <span class="timer" id="timer-label"></span>
           ${state.review ? `<div class="review-tools"><button class="button ${state.reviewFilter === "all" ? "button-soft" : "button-outline"}" id="filter-all" type="button">Tất cả</button><button class="button ${state.reviewFilter === "missed" ? "button-soft" : "button-outline"}" id="filter-missed" type="button">Sai / bỏ trống</button></div>` : ""}
+        </div>
+        <div class="card quiz-status">
+          <div class="quiz-status-info">
+            <div class="quiz-status-summary"><span>Đã làm ${completedCount()}/${n} câu</span><span>✓ ${correctCount()} đúng &nbsp; × ${wrong} sai</span></div>
+            <div class="progress-track"><div class="progress-value" style="width:${n ? completedCount() / n * 100 : 0}%"></div></div>
+          </div>
+          <div class="quiz-status-actions">
+            ${state.review ? '<button class="button button-outline" id="back-result" type="button">← Về kết quả</button>' : '<button class="button button-primary" id="submit-quiz" type="button">Nộp bài</button>'}
+            <button class="button button-outline" id="home-button" type="button">Về trang chủ</button>
+          </div>
         </div>
         <div class="quiz-scroll">
           <article class="card question-card">
@@ -675,9 +671,7 @@ function renderQuiz() {
         </div>
       </section>
     </div>`;
-  app.classList.toggle("hide-question-nav", !state.settings.showQuestionNav);
 
-  app.querySelectorAll("[data-question]").forEach((button) => button.addEventListener("click", () => goTo(Number(button.dataset.question))));
   app.querySelectorAll("[data-option]").forEach((button) => button.addEventListener("click", () => chooseOption(Number(button.dataset.option))));
   app.querySelector("#previous-question").addEventListener("click", () => moveQuestion(-1));
   app.querySelector("#next-question").addEventListener("click", () => moveQuestion(1));
@@ -730,7 +724,7 @@ function openQuizSettings() {
           <option value="dark" ${state.settings.theme === "dark" ? "selected" : ""}>Tối</option>
         </select>
       </div>
-      <label class="check-row"><input id="question-nav-visible" type="checkbox" ${state.settings.showQuestionNav ? "checked" : ""}> Hiện mục lục câu hỏi</label>
+      <button class="button button-outline button-block" id="open-question-index" type="button">Mục lục câu hỏi</button>
     </div>`;
   document.body.append(dialog);
   dialog.showModal();
@@ -752,10 +746,57 @@ function openQuizSettings() {
     document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#0b1220" : "#eff6ff";
     localStorage.setItem("quizonthi-theme", theme);
   });
-  dialog.querySelector("#question-nav-visible").addEventListener("change", (event) => {
-    state.settings.showQuestionNav = event.currentTarget.checked;
-    app.classList.toggle("hide-question-nav", !state.settings.showQuestionNav);
-    localStorage.setItem("quizonthi-question-nav", String(state.settings.showQuestionNav));
+  dialog.querySelector("#open-question-index").addEventListener("click", () => openQuestionIndex(dialog));
+}
+
+function openQuestionIndex(settingsDialog) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "question-index-dialog";
+  const questions = state.session.questions;
+  const groups = [];
+  questions.forEach((question, index) => {
+    const partNumber = question.partNumber || 0;
+    let group = groups.find((item) => item.partNumber === partNumber);
+    if (!group) {
+      group = { partNumber, indices: [] };
+      groups.push(group);
+    }
+    group.indices.push(index);
+  });
+  groups.sort((left, right) => left.partNumber - right.partNumber);
+  const sections = groups.map((group) => `
+    <section class="question-index-section">
+      ${group.partNumber ? `<h3>Phần ${group.partNumber}</h3>` : ""}
+      <div class="question-grid">
+        ${group.indices.map((index) => {
+          const status = isCorrect(index) ? "correct" : isWrong(index) ? "wrong" : "pending";
+          const statusLabel = status === "correct" ? "đúng" : status === "wrong" ? "sai" : "chưa làm";
+          return `<button class="question-chip ${status} ${index === state.questionIndex ? "current" : ""}" type="button" data-index-question="${index}" aria-label="Câu ${index + 1}, ${statusLabel}" ${index === state.questionIndex ? 'aria-current="step"' : ""}>${index + 1}</button>`;
+        }).join("")}
+      </div>
+    </section>`).join("");
+  dialog.innerHTML = `
+    <div class="settings-dialog-header">
+      <h2>Mục lục câu hỏi</h2>
+      <button class="icon-button" type="button" data-close-index aria-label="Đóng mục lục">×</button>
+    </div>
+    <div class="question-index-summary">Đã làm ${completedCount()}/${questions.length} câu · ✓ ${correctCount()} đúng · × ${wrongCount()} sai</div>
+    <div class="question-index-content">${sections}</div>`;
+  document.body.append(dialog);
+  dialog.showModal();
+  dialog.querySelector("[data-close-index]").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.querySelectorAll("[data-index-question]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const index = Number(button.dataset.indexQuestion);
+      state.reviewFilter = "all";
+      dialog.close();
+      settingsDialog.close();
+      goTo(index);
+    });
   });
 }
 
@@ -774,8 +815,6 @@ function moveQuestion(direction) {
 function goTo(index) {
   state.questionIndex = index;
   renderQuiz();
-  const active = app.querySelector(".question-chip.current");
-  if (active && window.matchMedia("(max-width: 760px)").matches) active.scrollIntoView({ block: "nearest", inline: "center" });
 }
 
 function chooseOption(index) {
@@ -849,7 +888,6 @@ function renderResult() {
   state.screen = "result";
   settingsButton.hidden = true;
   installButton.hidden = true;
-  app.classList.remove("hide-question-nav");
   const session = state.session;
   const count = session.questions.length;
   const correct = correctCount();
