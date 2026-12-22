@@ -645,7 +645,7 @@ function renderQuiz() {
     <div class="quiz-part-item">
       <button class="button ${question.partNumber === part.partNumber ? "button-soft" : "button-outline"} quiz-part-button"
         type="button" data-part-start="${part.firstIndex}" aria-pressed="${question.partNumber === part.partNumber}">
-        Phần ${part.partNumber} (${part.count} câu)
+        Phần ${part.partNumber} (đã làm ${part.completed}/${part.count} câu)
       </button>
       <div class="quiz-part-progress-track" role="progressbar" aria-label="Tiến độ Phần ${part.partNumber}: ${part.completed}/${part.count} câu"
         aria-valuemin="0" aria-valuemax="${part.count}" aria-valuenow="${part.completed}">
