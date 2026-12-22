@@ -42,22 +42,24 @@ function playAnswerSound(isCorrect) {
   if (!AudioContextClass) return;
   if (!answerAudioContext) answerAudioContext = new AudioContextClass();
   const context = answerAudioContext;
-  const notes = isCorrect ? [{ frequency: 660, delay: 0 }, { frequency: 880, delay: 0.12 }] : [{ frequency: 220, delay: 0 }];
+  const notes = isCorrect ? [{ frequency: 880, delay: 0 }, { frequency: 1174, delay: 0.14 }] : [{ frequency: 220, delay: 0 }];
   const play = () => {
     const now = context.currentTime;
     for (const note of notes) {
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
       const start = now + note.delay;
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(note.frequency, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.065, start + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.13);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start(start);
-      oscillator.stop(start + 0.14);
+      for (const [frequency, volume] of [[note.frequency, 0.065], [note.frequency * 2.4, 0.018]]) {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(frequency, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(volume, start + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.2);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(start);
+        oscillator.stop(start + 0.21);
+      }
     }
   };
   if (context.state === "suspended") {
