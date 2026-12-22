@@ -23,6 +23,7 @@ const state = {
   installPrompt: null,
   toastTimeout: null
 };
+let answerAudioContext = null;
 
 function escapeText(value) {
   return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
@@ -34,6 +35,38 @@ function notify(message) {
   toast.classList.add("visible");
   clearTimeout(state.toastTimeout);
   state.toastTimeout = setTimeout(() => toast.classList.remove("visible"), 3300);
+}
+
+function playAnswerSound(isCorrect) {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return;
+  if (!answerAudioContext) answerAudioContext = new AudioContextClass();
+  const context = answerAudioContext;
+  const notes = isCorrect ? [{ frequency: 660, delay: 0 }, { frequency: 880, delay: 0.12 }] : [{ frequency: 220, delay: 0 }];
+  const play = () => {
+    const now = context.currentTime;
+    for (const note of notes) {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      const start = now + note.delay;
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(note.frequency, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.065, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.13);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.14);
+    }
+  };
+  if (context.state === "suspended") {
+    context.resume().then(play).catch(() => {
+      notify("Trình duyệt chưa cho phép phát âm thanh. Hãy thử chọn đáp án lại.");
+    });
+  } else {
+    play();
+  }
 }
 
 function totalQuestions() {
@@ -654,6 +687,7 @@ function chooseOption(index) {
   const q = state.session.questions[state.questionIndex];
   state.session.answers[state.questionIndex] = index;
   state.session.firstTryCorrect[state.questionIndex] = index === q.correct;
+  playAnswerSound(index === q.correct);
   renderQuiz();
 }
 
