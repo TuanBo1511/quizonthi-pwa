@@ -1,0 +1,26 @@
+# Quizonthi
+
+Quizonthi is a browser-based quiz app that reads `.docx` files locally and can be installed as a Progressive Web App (PWA). It does not upload documents or answers to a server.
+
+## Run locally
+
+From this folder, run:
+
+```powershell
+python -m http.server 8000
+```
+
+Open `http://localhost:8000` in a recent browser. The app shell is cached for offline use after its first successful load. Word files are processed by the browser; ZIP deflate support is required.
+
+## Install on iPhone
+
+Host these files at an HTTPS address, open that address in Safari on the iPhone, tap **Share**, then **Add to Home Screen**. iPhone PWA installation requires HTTPS; `localhost` is a development exception and is not an installable address for a different phone. No hosting or publishing is included in this project.
+
+## Supported Word layout
+
+- Question headings such as `Câu 1: ...`, `Question 1: ...`, or `1. ...`
+- Options labeled `A.`, `B.`, and so on, including several options in one paragraph
+- Correct answers declared with `Đáp án: A` / `Answer: A`, or marked with `*`, bold, underline, or highlight
+- Optional `Giải thích:` text, images in question/answer/explanation paragraphs, and paragraphs inside tables
+
+The app supports shuffling, a 0–5 second auto-advance setting, keyboard navigation, review, scoring, and retrying missed or unanswered questions. Image conversion from unsupported Word formats may not be available in the browser.

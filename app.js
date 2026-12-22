@@ -1,0 +1,815 @@
+const LETTERS = "ABCDEFGH";
+const MARK = "*✓✔√";
+const NO_SHUFFLE_RE = /(tất cả|cả\s+[a-d]\b|\b[a-d]\s*(và|,|&)\s*[a-d]\b|đáp án trên|các ý trên|above|none of)/i;
+const ANSWER_RE = /^\s*(?:đáp\s*án|dap\s*an|đ\.?\s*a|answer|ans|key)(?:\s*đúng)?\s*[:\-=.]?\s*(?:là\s*)?\(?([A-Ha-h])\)?(?:\W|$)/i;
+const EXPLANATION_RE = /^\s*(?:giải\s*thích|giai\s*thich|hướng\s*dẫn|lời\s*giải|explanation)\s*[:\-]?\s*(.*)$/i;
+const QUESTION_PREFIX_RE = /^\s*(?:câu|cau|question|q)\s*\.?\s*(\d+)\s*[\.\):\-–]?\s*(.*)$/i;
+const QUESTION_NUMBER_RE = /^\s*(\d{1,4})\s*[\.\)]\s+(.+)$/;
+
+const app = document.querySelector("#app");
+const fileInput = document.querySelector("#file-input");
+const installButton = document.querySelector("#install-button");
+const toast = document.querySelector("#toast");
+const state = {
+  files: [],
+  settings: { shuffleQuestions: false, shuffleAnswers: false, autoAdvance: 0 },
+  session: null,
+  screen: "home",
+  review: false,
+  reviewFilter: "all",
+  questionIndex: 0,
+  timer: null,
+  timerStarted: 0,
+  installPrompt: null,
+  toastTimeout: null
+};
+
+function escapeText(value) {
+  return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
+
+function notify(message) {
+  toast.textContent = message;
+  toast.classList.add("visible");
+  clearTimeout(state.toastTimeout);
+  state.toastTimeout = setTimeout(() => toast.classList.remove("visible"), 3300);
+}
+
+function totalQuestions() {
+  return state.files.reduce((sum, file) => sum + file.questions.length, 0);
+}
+
+function getQuestionPool() {
+  return state.files.flatMap((file) => file.questions);
+}
+
+function renderHome() {
+  state.screen = "home";
+  cancelTimer();
+  const total = totalQuestions();
+  const fileRows = state.files.map((file, index) => `
+    <div class="file-row">
+      <span class="file-name">${escapeText(file.name)}</span>
+      <span class="file-count">${file.questions.length} câu</span>
+      <button class="icon-button" type="button" data-remove-file="${index}" aria-label="Xóa ${escapeText(file.name)}">×</button>
+    </div>`).join("");
+  const warnings = state.files.flatMap((file) => file.warnings.map((warning) => `${file.name}: ${warning}`));
+
+  app.innerHTML = `
+    <section class="home-heading">
+      <p class="eyebrow">Học nhẹ nhàng, nhớ lâu hơn</p>
+      <h1>Luyện tập trắc nghiệm</h1>
+      <p class="intro">Chọn file Word của bạn, Quizonthi sẽ nhận diện câu hỏi, đáp án và hình ảnh để tạo bài luyện tập ngay trên thiết bị.</p>
+    </section>
+    <div class="home-grid">
+      <section class="card panel">
+        <h2>Nạp đề thi</h2>
+        <p class="subtle">Thêm một hoặc nhiều file .docx để gộp thành một bộ câu hỏi.</p>
+        <div class="upload-zone">
+          <div class="upload-icon" aria-hidden="true">↥</div>
+          <button class="button button-primary" id="choose-files" type="button">Chọn file Word</button>
+          <p>Hỗ trợ .docx · Tệp được đọc cục bộ, không tải lên máy chủ</p>
+        </div>
+        <div class="file-list">${fileRows || '<p class="file-empty">Chưa có file nào được chọn.</p>'}</div>
+        <div class="total-count"><span>Tổng số câu hợp lệ</span><strong>${total} câu</strong></div>
+        ${warnings.length ? `<div class="warnings"><strong>Cần chú ý</strong><br>${warnings.map(escapeText).join("<br>")}</div>` : ""}
+      </section>
+      <section class="card panel">
+        <h2>Cài đặt bài làm</h2>
+        <p class="subtle">Tùy chỉnh cách ôn tập của bạn.</p>
+        <div class="settings-list">
+          <label class="check-row"><input id="shuffle-questions" type="checkbox" ${state.settings.shuffleQuestions ? "checked" : ""}> Trộn thứ tự câu hỏi</label>
+          <label class="check-row"><input id="shuffle-answers" type="checkbox" ${state.settings.shuffleAnswers ? "checked" : ""}> Trộn thứ tự đáp án</label>
+          <div>
+            <label class="field-label" for="auto-advance">Tự động chuyển câu</label>
+            <select id="auto-advance" class="select">
+              <option value="0">Tắt</option>
+              ${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${state.settings.autoAdvance === n ? "selected" : ""}>${n} giây</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        <button class="button button-primary button-block" id="start-quiz" type="button" ${total ? "" : "disabled"}>Bắt đầu làm bài <span aria-hidden="true">→</span></button>
+        <p class="settings-note">Mẹo: trong lúc làm bài, dùng phím A–H hoặc 1–8 để chọn đáp án; ← và → để đổi câu.</p>
+      </section>
+    </div>`;
+
+  document.querySelector("#choose-files").addEventListener("click", () => fileInput.click());
+  document.querySelector("#start-quiz").addEventListener("click", startQuiz);
+  document.querySelector("#shuffle-questions").addEventListener("change", (event) => {
+    state.settings.shuffleQuestions = event.currentTarget.checked;
+  });
+  document.querySelector("#shuffle-answers").addEventListener("change", (event) => {
+    state.settings.shuffleAnswers = event.currentTarget.checked;
+  });
+  document.querySelector("#auto-advance").addEventListener("change", (event) => {
+    state.settings.autoAdvance = Number(event.currentTarget.value);
+  });
+  app.querySelectorAll("[data-remove-file]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.files.splice(Number(button.dataset.removeFile), 1);
+      renderHome();
+    });
+  });
+}
+
+fileInput.addEventListener("change", async (event) => {
+  const files = Array.from(event.currentTarget.files || []);
+  event.currentTarget.value = "";
+  if (!files.length) return;
+  notify(`Đang đọc ${files.length} file Word…`);
+  for (const file of files) {
+    try {
+      if (!file.name.toLowerCase().endsWith(".docx")) {
+        throw new Error("Chỉ hỗ trợ .docx. Hãy mở file .doc bằng Word và lưu lại dưới dạng .docx.");
+      }
+      const { questions, warnings } = await parseDocx(file);
+      state.files.push({ name: file.name, size: file.size, questions, warnings });
+    } catch (error) {
+      notify(`${file.name}: ${error.message || "Không đọc được file."}`);
+    }
+  }
+  renderHome();
+});
+
+function normalizeText(text) {
+  return text.replace(/\u00a0/g, " ").replace(/\u200b/g, "").replace(/\t/g, " ")
+    .replace(/[：]/g, ":").replace(/[．]/g, ".").replace(/[）]/g, ")").replace(/[（]/g, "(")
+    .replace(/\s+/g, " ").trim();
+}
+
+function bytesToDataUrl(bytes, mime) {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return `data:${mime};base64,${btoa(binary)}`;
+}
+
+function readZipEntries(buffer) {
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+  const decoder = new TextDecoder();
+  let end = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i -= 1) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) throw new Error("Tệp .docx không có cấu trúc ZIP hợp lệ.");
+
+  const entries = new Map();
+  const count = view.getUint16(end + 10, true);
+  let offset = view.getUint32(end + 16, true);
+  for (let entry = 0; entry < count; entry += 1) {
+    if (view.getUint32(offset, true) !== 0x02014b50) throw new Error("Tệp Word bị lỗi cấu trúc.");
+    const method = view.getUint16(offset + 10, true);
+    const compressedSize = view.getUint32(offset + 20, true);
+    const nameLength = view.getUint16(offset + 28, true);
+    const extraLength = view.getUint16(offset + 30, true);
+    const commentLength = view.getUint16(offset + 32, true);
+    const localOffset = view.getUint32(offset + 42, true);
+    const name = decoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLength));
+    const localNameLength = view.getUint16(localOffset + 26, true);
+    const localExtraLength = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    entries.set(name, { method, compressedSize, data: bytes.subarray(dataStart, dataStart + compressedSize) });
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+  return entries;
+}
+
+async function inflateEntry(entry) {
+  if (!entry) return null;
+  if (entry.method === 0) return entry.data;
+  if (entry.method !== 8 || typeof DecompressionStream === "undefined") {
+    throw new Error("Trình duyệt chưa hỗ trợ giải nén file Word này. Hãy cập nhật Safari/iOS rồi thử lại.");
+  }
+  try {
+    const stream = new Blob([entry.data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch {
+    throw new Error("Không thể giải nén file Word. Tệp có thể bị lỗi hoặc trình duyệt quá cũ.");
+  }
+}
+
+async function zipText(entries, name) {
+  const bytes = await inflateEntry(entries.get(name));
+  return bytes ? new TextDecoder().decode(bytes) : "";
+}
+
+function parseXml(xml, label) {
+  const parsed = new DOMParser().parseFromString(xml, "application/xml");
+  if (parsed.querySelector("parsererror")) throw new Error(`Không đọc được phần ${label} trong file Word.`);
+  return parsed;
+}
+
+function localName(node) {
+  return node.localName || node.nodeName.split(":").pop();
+}
+
+function relationshipId(node) {
+  for (const attr of Array.from(node.attributes || [])) {
+    if (attr.localName === "embed" || attr.localName === "id") return attr.value;
+  }
+  return "";
+}
+
+function mediaMime(path) {
+  const ext = path.split(".").pop().toLowerCase();
+  return ({ png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", bmp: "image/bmp", tif: "image/tiff", tiff: "image/tiff", webp: "image/webp" })[ext] || "application/octet-stream";
+}
+
+async function parseDocx(file) {
+  const entries = readZipEntries(await file.arrayBuffer());
+  const documentXml = await zipText(entries, "word/document.xml");
+  if (!documentXml) throw new Error("Không tìm thấy nội dung tài liệu Word.");
+  const document = parseXml(documentXml, "nội dung");
+  const relXml = await zipText(entries, "word/_rels/document.xml.rels");
+  const relationships = new Map();
+  if (relXml) {
+    for (const rel of Array.from(parseXml(relXml, "liên kết ảnh").getElementsByTagName("*"))) {
+      if (localName(rel) !== "Relationship") continue;
+      relationships.set(rel.getAttribute("Id"), rel.getAttribute("Target"));
+    }
+  }
+  const mediaCache = new Map();
+  const mediaUrl = async (target) => {
+    const path = target.replace(/^\/+/, "").startsWith("word/") ? target.replace(/^\/+/, "") : `word/${target.replace(/^\/+/, "")}`;
+    if (mediaCache.has(path)) return mediaCache.get(path);
+    const bytes = await inflateEntry(entries.get(path));
+    if (!bytes) return null;
+    const url = bytesToDataUrl(bytes, mediaMime(path));
+    mediaCache.set(path, url);
+    return url;
+  };
+  const paragraphRows = [];
+  const collectParagraphs = async (node) => {
+    for (const child of Array.from(node.children)) {
+      const name = localName(child);
+      if (name === "p") {
+        let text = "";
+        let marked = false;
+        const runs = child.getElementsByTagName("*");
+        for (const element of Array.from(runs)) {
+          const tag = localName(element);
+          if (tag === "t" || tag === "delText") text += element.textContent;
+          else if (tag === "tab") text += " ";
+          else if (tag === "br" || tag === "cr") text += "\n";
+          else if (["b", "bCs", "i", "iCs", "u", "highlight"].includes(tag)) marked = true;
+          else if (tag === "color" && element.getAttribute("val") && !["000000", "auto", "AUTO"].includes(element.getAttribute("val"))) marked = true;
+        }
+        const images = [];
+        for (const element of Array.from(child.getElementsByTagName("*"))) {
+          if (localName(element) !== "blip" && localName(element) !== "imagedata") continue;
+          const target = relationships.get(relationshipId(element));
+          if (!target || target.startsWith("http:") || target.startsWith("https:")) continue;
+          const url = await mediaUrl(target);
+          if (url) images.push(url);
+        }
+        paragraphRows.push({ text, marked, images });
+      } else if (name === "tbl") {
+        await collectParagraphs(child);
+      } else if (name === "tr" || name === "tc") {
+        await collectParagraphs(child);
+      }
+    }
+  };
+  const body = Array.from(document.getElementsByTagName("*")).find((element) => localName(element) === "body");
+  if (!body) throw new Error("Tài liệu không có phần nội dung.");
+  await collectParagraphs(body);
+  return parseQuestionRows(paragraphRows, file.name);
+}
+
+function parseOptions(line) {
+  const optionRe = new RegExp(`^\\s*(?<mark>[${MARK}]*)\\s*\\(?([A-Ha-h])\\s*[.\\):]\\s*(.*)$`);
+  const match = line.match(optionRe);
+  if (!match) return null;
+  const letter = match[2];
+  if (letter === letter.toLowerCase() && !new RegExp(`^\\s*[${MARK}]*\\s*\\(?[a-h]\\s*[.\\):]\\s`).test(line)) return null;
+  const normalize = (part) => {
+    const item = part.match(optionRe);
+    if (!item) return null;
+    let text = item[3].trim();
+    let marked = Boolean(item[1]);
+    if (text.endsWith("*")) {
+      text = text.replace(/\*+\s*$/, "").trim();
+      marked = true;
+    }
+    return { letter: item[2].toUpperCase(), text, marked };
+  };
+  const parts = line.trim().split(new RegExp(`\\s+(?=[${MARK}]*\\s*\\(?[A-Ha-h][.\\)]\\s)`));
+  if (parts.length > 1) {
+    const items = parts.map(normalize);
+    if (items.every(Boolean) && items.every((item, index) => item.letter.charCodeAt(0) === items[0].letter.charCodeAt(0) + index)) return items;
+  }
+  return [normalize(line)];
+}
+
+function makeQuestion(current, warnings, fileName) {
+  let lines = current.lines.slice();
+  let options = current.options.slice();
+  if (!options.length && lines.length >= 4 && lines.length <= 8) {
+    options = lines.slice(1).map(([text, marked], index) => ({
+      letter: LETTERS[index], text, marked, images: []
+    }));
+    lines = lines.slice(0, 1);
+  }
+  options = options.filter((option) => option.text.trim() || option.images?.length);
+  const text = lines.map(([line]) => line).join("\n").trim() || (current.images.length ? "Quan sát hình và chọn đáp án đúng:" : "");
+  const label = current.label;
+  if (!text) {
+    warnings.push(`Câu ${label}: thiếu nội dung câu hỏi, đã bỏ qua.`);
+    return null;
+  }
+  if (options.length < 2) {
+    warnings.push(`Câu ${label}: có ít hơn 2 đáp án lựa chọn, đã bỏ qua.`);
+    return null;
+  }
+  let correct = current.answer ? options.findIndex((option) => option.letter === current.answer) : -1;
+  if (correct < 0 && current.answer && current.answer.charCodeAt(0) - 65 < options.length) correct = current.answer.charCodeAt(0) - 65;
+  if (correct < 0) {
+    const marked = options.map((option, index) => option.marked ? index : -1).filter((index) => index >= 0);
+    if (marked.length && marked.length < options.length) {
+      correct = marked[0];
+      if (marked.length > 1) warnings.push(`Câu ${label}: có nhiều đáp án được đánh dấu; lấy đáp án đầu tiên.`);
+    }
+  }
+  if (correct < 0) {
+    warnings.push(`Câu ${label}: không tìm thấy đáp án đúng, đã bỏ qua.`);
+    return null;
+  }
+  return {
+    text,
+    options: options.map((option) => option.text.trim()),
+    correct,
+    explanation: current.explanation.join(" ").trim(),
+    images: current.images,
+    optionImages: options.map((option) => option.images || []),
+    explanationImages: current.explanationImages
+  };
+}
+
+function parseQuestionRows(rows, fileName, loose = false) {
+  const questions = [];
+  const warnings = [];
+  let current = null;
+  let count = 0;
+  let pendingImages = [];
+  const close = () => {
+    if (!current) return;
+    const question = makeQuestion(current, warnings, fileName);
+    if (question) questions.push(question);
+    current = null;
+  };
+  const create = (text, marked, label) => {
+    count += 1;
+    const question = {
+      label: label || count, lines: text ? [[text, marked]] : [], options: [], answer: null,
+      explanation: [], inExplanation: false, images: pendingImages, explanationImages: []
+    };
+    pendingImages = [];
+    return question;
+  };
+  for (const row of rows) {
+    const lines = row.text.split(/[\n\r\x0b\x0c]+/);
+    for (const raw of lines) {
+      const line = normalizeText(raw);
+      if (!line) continue;
+      const answer = line.match(ANSWER_RE);
+      if (answer && current) {
+        current.answer = answer[1].toUpperCase();
+        current.inExplanation = false;
+        continue;
+      }
+      const explanation = line.match(EXPLANATION_RE);
+      if (explanation && current) {
+        current.explanation.push(explanation[1]);
+        current.inExplanation = true;
+        continue;
+      }
+      const options = parseOptions(line);
+      if (options) {
+        if (!current) continue;
+        current.inExplanation = false;
+        for (const option of options) {
+          current.options.push({ ...option, marked: (row.marked && options.length === 1) || option.marked, images: [] });
+        }
+        continue;
+      }
+      const questionLabel = line.match(QUESTION_PREFIX_RE) || line.match(QUESTION_NUMBER_RE);
+      if (questionLabel) {
+        close();
+        current = create(questionLabel[2].trim(), false, questionLabel[1]);
+        continue;
+      }
+      if (!current) {
+        current = create(line, row.marked);
+      } else if (current.inExplanation) {
+        current.explanation.push(line);
+      } else if (current.options.length) {
+        if (current.answer) {
+          if (loose) {
+            close();
+            current = create(line, row.marked);
+          } else {
+            current.explanation.push(line);
+          }
+        } else if (loose && current.options.length >= 4) {
+          close();
+          current = create(line, row.marked);
+        } else {
+          current.options[current.options.length - 1].text += ` ${line}`;
+          current.options[current.options.length - 1].marked ||= row.marked;
+        }
+      } else {
+        current.lines.push([line, row.marked]);
+      }
+    }
+    if (row.images.length) {
+      if (!current) pendingImages.push(...row.images);
+      else if (current.inExplanation) current.explanationImages.push(...row.images);
+      else if (current.options.length && !current.answer) current.options[current.options.length - 1].images.push(...row.images);
+      else if (current.options.length && current.answer) pendingImages.push(...row.images);
+      else current.images.push(...row.images);
+    }
+  }
+  close();
+  if (!questions.length && !loose) return parseQuestionRows(rows, fileName, true);
+  return { questions, warnings };
+}
+
+function shuffledQuestions(pool) {
+  const questions = pool.map((question) => structuredClone(question));
+  if (state.settings.shuffleQuestions) shuffle(questions);
+  if (state.settings.shuffleAnswers) {
+    for (const question of questions) {
+      if (question.options.some((option) => NO_SHUFFLE_RE.test(option))) continue;
+      const order = question.options.map((_, index) => index);
+      shuffle(order);
+      question.options = order.map((index) => question.options[index]);
+      question.optionImages = order.map((index) => question.optionImages[index] || []);
+      question.correct = order.indexOf(question.correct);
+    }
+  }
+  return questions;
+}
+
+function shuffle(items) {
+  for (let i = items.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
+
+function newSession(questions, title) {
+  return {
+    questions, title, autoAdvance: state.settings.autoAdvance,
+    answers: Array(questions.length).fill(null), firstTryCorrect: Array(questions.length).fill(null),
+    startedAt: Date.now(), endedAt: null, redoCount: 0
+  };
+}
+
+function startQuiz() {
+  const pool = getQuestionPool();
+  if (!pool.length) return;
+  state.session = newSession(shuffledQuestions(pool), "Làm bài");
+  state.review = false;
+  state.reviewFilter = "all";
+  state.questionIndex = 0;
+  renderQuiz();
+}
+
+function isCorrect(index) {
+  return state.session.answers[index] === state.session.questions[index].correct;
+}
+
+function isWrong(index) {
+  const answer = state.session.answers[index];
+  return answer !== null && answer !== state.session.questions[index].correct;
+}
+
+function completedCount() {
+  return state.session.answers.filter((answer) => answer !== null).length;
+}
+
+function correctCount() {
+  return state.session.answers.reduce((sum, answer, index) => sum + (answer === state.session.questions[index].correct ? 1 : 0), 0);
+}
+
+function wrongCount() {
+  return state.session.answers.reduce((sum, answer, index) => sum + (answer !== null && answer !== state.session.questions[index].correct ? 1 : 0), 0);
+}
+
+function renderQuiz() {
+  state.screen = "quiz";
+  cancelTimer();
+  const session = state.session;
+  const n = session.questions.length;
+  const index = Math.max(0, Math.min(state.questionIndex, n - 1));
+  state.questionIndex = index;
+  const question = session.questions[index];
+  const answer = session.answers[index];
+  const reveal = answer !== null || state.review;
+  const visibleIndices = session.questions.map((_, i) => i).filter((i) =>
+    state.reviewFilter !== "missed" || !isCorrect(i));
+  const chips = visibleIndices.map((i) => {
+    const status = isCorrect(i) ? "correct" : isWrong(i) ? "wrong" : "";
+    return `<button type="button" class="question-chip ${status} ${i === index ? "current" : ""}" data-question="${i}" aria-label="Câu ${i + 1}">${i + 1}</button>`;
+  }).join("");
+  const options = question.options.map((option, optionIndex) => {
+    let status = "";
+    let letter = LETTERS[optionIndex];
+    if (reveal && optionIndex === question.correct) {
+      status = "correct";
+      letter = "✓";
+    } else if (reveal && optionIndex === answer) {
+      status = "wrong";
+      letter = "×";
+    } else if (reveal) {
+      status = "dimmed";
+    }
+    const images = (question.optionImages[optionIndex] || []).map((image) =>
+      `<img class="option-image" src="${image}" alt="Hình ảnh trong đáp án ${LETTERS[optionIndex]}" data-zoom>`
+    ).join("");
+    return `<button type="button" class="option ${status}" data-option="${optionIndex}" ${answer !== null || state.review ? "disabled" : ""}>
+      <span class="option-letter">${letter}</span><span class="option-copy">${escapeText(option)}${images}</span>
+    </button>`;
+  }).join("");
+  let feedback = "";
+  let feedbackClass = "";
+  if (answer === null && state.review) {
+    feedback = `Bạn chưa trả lời câu này — đáp án đúng là ${LETTERS[question.correct]}`;
+    feedbackClass = "pending";
+  } else if (answer !== null && answer === question.correct) {
+    feedback = "✓ Chính xác!";
+    feedbackClass = "correct";
+  } else if (answer !== null) {
+    feedback = `Chưa đúng — bạn chọn ${LETTERS[answer]}, đáp án đúng là ${LETTERS[question.correct]}`;
+    feedbackClass = "wrong";
+  }
+  const explanation = reveal && question.explanation ? `<p class="explanation">Giải thích: ${escapeText(question.explanation)}</p>` : "";
+  const explanationImages = reveal ? question.explanationImages.map((image) =>
+    `<img class="question-image" src="${image}" alt="Hình trong phần giải thích" data-zoom>`
+  ).join("") : "";
+  const questionImages = question.images.map((image) =>
+    `<img class="question-image" src="${image}" alt="Hình minh họa câu hỏi" data-zoom>`
+  ).join("");
+  const previous = findAllowed(index, -1);
+  const next = findAllowed(index, 1);
+  const canRetry = session.answers.some((value, i) => value === null || value !== session.questions[i].correct);
+
+  app.innerHTML = `
+    <div class="quiz-layout">
+      <aside class="card quiz-sidebar">
+        <h2>Mục lục câu hỏi</h2>
+        <div class="progress-caption">Đã làm ${completedCount()}/${n} câu</div>
+        <div class="progress-track"><div class="progress-value" style="width:${n ? completedCount() / n * 100 : 0}%"></div></div>
+        <div class="score-caption">✓ ${correctCount()} đúng &nbsp; × ${wrongCount()} sai</div>
+        <nav class="question-nav" aria-label="Chuyển đến câu hỏi">${chips}</nav>
+        <div class="sidebar-actions">
+          ${state.review ? '<button class="button button-outline button-block" id="back-result" type="button">← Về kết quả</button>' : '<button class="button button-primary button-block" id="submit-quiz" type="button">Nộp bài</button>'}
+          <button class="button button-outline button-block" id="home-button" type="button">Về trang chủ</button>
+        </div>
+      </aside>
+      <section class="quiz-main">
+        <div class="quiz-header">
+          <h1 class="question-number">Câu ${index + 1} / ${n}</h1>
+          <span class="badge">${state.review ? "Xem lại bài làm" : escapeText(session.title)}</span>
+          <span class="timer" id="timer-label"></span>
+          ${state.review ? `<div class="review-tools"><button class="button ${state.reviewFilter === "all" ? "button-soft" : "button-outline"}" id="filter-all" type="button">Tất cả</button><button class="button ${state.reviewFilter === "missed" ? "button-soft" : "button-outline"}" id="filter-missed" type="button">Sai / bỏ trống</button></div>` : ""}
+        </div>
+        <div class="quiz-scroll">
+          <article class="card question-card">
+            <div class="question-accent"></div>
+            <p class="question-text">${escapeText(question.text)}</p>
+            ${questionImages ? `<div class="question-images">${questionImages}</div>` : ""}
+          </article>
+          <div class="options-list">${options}</div>
+          ${feedback ? `<p class="feedback ${feedbackClass}">${escapeText(feedback)}</p>` : ""}
+          ${explanation}
+          ${explanationImages ? `<div class="explanation-images">${explanationImages}</div>` : ""}
+        </div>
+        <div class="quiz-controls">
+          <button class="button button-outline" id="previous-question" type="button" ${previous < 0 ? "disabled" : ""}>← Trước</button>
+          ${state.review ? '<button class="button button-outline" id="controls-result" type="button">Kết quả</button>' : `<button class="button button-warning" id="retry-question" type="button" ${canRetry ? "" : "disabled"}>Làm lại câu sai</button>`}
+          <button class="button button-primary" id="next-question" type="button" ${next < 0 ? "disabled" : ""}>Sau →</button>
+        </div>
+      </section>
+    </div>`;
+
+  app.querySelectorAll("[data-question]").forEach((button) => button.addEventListener("click", () => goTo(Number(button.dataset.question))));
+  app.querySelectorAll("[data-option]").forEach((button) => button.addEventListener("click", () => chooseOption(Number(button.dataset.option))));
+  app.querySelector("#previous-question").addEventListener("click", () => moveQuestion(-1));
+  app.querySelector("#next-question").addEventListener("click", () => moveQuestion(1));
+  app.querySelector("#home-button").addEventListener("click", quitToHome);
+  if (state.review) {
+    app.querySelector("#back-result").addEventListener("click", renderResult);
+    app.querySelector("#controls-result").addEventListener("click", renderResult);
+    app.querySelector("#filter-all").addEventListener("click", () => setReviewFilter("all"));
+    app.querySelector("#filter-missed").addEventListener("click", () => setReviewFilter("missed"));
+  } else {
+    app.querySelector("#submit-quiz").addEventListener("click", submitQuiz);
+    app.querySelector("#retry-question").addEventListener("click", retryMissed);
+  }
+  app.querySelectorAll("[data-zoom]").forEach((image) => image.addEventListener("click", () => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "image-dialog";
+    const zoomed = document.createElement("img");
+    zoomed.src = image.src;
+    zoomed.alt = image.alt;
+    dialog.append(zoomed);
+    dialog.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => dialog.remove());
+    document.body.append(dialog);
+    dialog.showModal();
+  }));
+  if (!state.review && answer !== null && session.autoAdvance > 0) startAutoAdvance();
+}
+
+function findAllowed(index, direction) {
+  for (let next = index + direction; next >= 0 && next < state.session.questions.length; next += direction) {
+    if (state.reviewFilter !== "missed" || !isCorrect(next)) return next;
+  }
+  return -1;
+}
+
+function moveQuestion(direction) {
+  const next = findAllowed(state.questionIndex, direction);
+  if (next >= 0) goTo(next);
+}
+
+function goTo(index) {
+  state.questionIndex = index;
+  renderQuiz();
+  const active = app.querySelector(".question-chip.current");
+  if (active && window.matchMedia("(max-width: 760px)").matches) active.scrollIntoView({ block: "nearest", inline: "center" });
+}
+
+function chooseOption(index) {
+  if (state.review || state.session.answers[state.questionIndex] !== null) return;
+  const q = state.session.questions[state.questionIndex];
+  state.session.answers[state.questionIndex] = index;
+  state.session.firstTryCorrect[state.questionIndex] = index === q.correct;
+  renderQuiz();
+}
+
+function setReviewFilter(filter) {
+  state.reviewFilter = filter;
+  if (filter === "missed" && isCorrect(state.questionIndex)) {
+    const missed = state.session.questions.findIndex((_, index) => !isCorrect(index));
+    if (missed >= 0) state.questionIndex = missed;
+  }
+  renderQuiz();
+}
+
+function startAutoAdvance() {
+  cancelTimer();
+  const seconds = state.session.autoAdvance;
+  state.timerStarted = Date.now();
+  const label = app.querySelector("#timer-label");
+  const tick = () => {
+    const remaining = seconds - (Date.now() - state.timerStarted) / 1000;
+    if (remaining <= 0) {
+      state.timer = null;
+      const next = findAllowed(state.questionIndex, 1);
+      if (next >= 0) goTo(next);
+      else label.textContent = "Đã hết câu — hãy nộp bài";
+      return;
+    }
+    if (label && label.isConnected) label.textContent = `Tự chuyển sau ${Math.ceil(remaining)} giây`;
+    state.timer = setTimeout(tick, 100);
+  };
+  tick();
+}
+
+function cancelTimer() {
+  if (state.timer) clearTimeout(state.timer);
+  state.timer = null;
+}
+
+function submitQuiz() {
+  const unanswered = state.session.answers.filter((answer) => answer === null).length;
+  if (unanswered && !window.confirm(`Bạn còn ${unanswered} câu chưa làm. Vẫn nộp bài?`)) return;
+  state.session.endedAt = Date.now();
+  renderResult();
+}
+
+function quitToHome() {
+  if (state.review || window.confirm("Thoát bài làm hiện tại? Kết quả sẽ không được lưu.")) renderHome();
+}
+
+function retryMissed() {
+  const missed = state.session.questions.filter((question, index) => state.session.answers[index] === null || state.session.answers[index] !== question.correct);
+  if (!missed.length) return;
+  const next = newSession(shuffledQuestions(missed), "Làm lại câu sai");
+  next.redoCount = state.session.redoCount + 1;
+  state.session = next;
+  state.review = false;
+  state.reviewFilter = "all";
+  state.questionIndex = 0;
+  renderQuiz();
+}
+
+function renderResult() {
+  cancelTimer();
+  state.screen = "result";
+  const session = state.session;
+  const count = session.questions.length;
+  const correct = correctCount();
+  const wrong = wrongCount();
+  const skipped = count - correct - wrong;
+  const percent = count ? correct / count * 100 : 0;
+  const elapsed = Math.floor(((session.endedAt || Date.now()) - session.startedAt) / 1000);
+  const verdict = percent >= 90 ? "Xuất sắc" : percent >= 70 ? "Rất tốt" : percent >= 50 ? "Đạt — cố gắng thêm nhé" : "Cần ôn lại";
+  const missed = session.answers.filter((answer, index) => answer === null || answer !== session.questions[index].correct).length;
+  const minutes = String(Math.floor(elapsed / 60)).padStart(2, "0");
+  const seconds = String(elapsed % 60).padStart(2, "0");
+  const firstTry = session.firstTryCorrect.filter(Boolean).length;
+  app.innerHTML = `
+    <section class="card result-card">
+      <p class="eyebrow">Kết quả bài làm</p>
+      <div class="result-score">${count ? (correct / count * 10).toFixed(2) : "0"}</div>
+      <p class="result-subtitle">điểm / 10 · ${correct}/${count} câu đúng · ${Math.round(percent)}%</p>
+      <p class="result-verdict">${verdict}</p>
+      <div class="result-progress"><span style="width:${percent}%"></span></div>
+      <div class="result-stats">
+        <div class="stat"><strong style="color:#15803d">${correct}</strong><span>Đúng</span></div>
+        <div class="stat"><strong style="color:#dc2626">${wrong}</strong><span>Sai</span></div>
+        <div class="stat"><strong style="color:#b45309">${skipped}</strong><span>Bỏ trống</span></div>
+        <div class="stat"><strong style="color:#2563eb">${firstTry}</strong><span>Đúng ngay lần 1</span></div>
+        <div class="stat"><strong>${session.redoCount}</strong><span>Lần làm lại</span></div>
+        <div class="stat"><strong>${minutes}:${seconds}</strong><span>Thời gian</span></div>
+      </div>
+      <div class="result-actions">
+        <button class="button button-primary" id="review-quiz" type="button">Xem lại bài làm</button>
+        <button class="button button-warning" id="retry-missed" type="button" ${missed ? "" : "disabled"}>Làm lại câu sai (${missed})</button>
+        <button class="button button-outline" id="retry-all" type="button">Làm lại toàn bộ</button>
+        <button class="button button-outline" id="result-home" type="button">Về trang chủ</button>
+      </div>
+    </section>`;
+  document.querySelector("#review-quiz").addEventListener("click", () => {
+    state.review = true;
+    state.reviewFilter = "all";
+    state.questionIndex = 0;
+    renderQuiz();
+  });
+  document.querySelector("#retry-missed").addEventListener("click", retryMissed);
+  document.querySelector("#retry-all").addEventListener("click", () => {
+    const redo = newSession(shuffledQuestions(session.questions), "Làm lại toàn bộ");
+    redo.redoCount = session.redoCount + 1;
+    state.session = redo;
+    state.review = false;
+    state.questionIndex = 0;
+    renderQuiz();
+  });
+  document.querySelector("#result-home").addEventListener("click", renderHome);
+}
+
+document.addEventListener("keydown", (event) => {
+  if (state.screen !== "quiz" || event.altKey || event.ctrlKey || event.metaKey) return;
+  const target = event.target;
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return;
+  const key = event.key.toUpperCase();
+  if (key === "ARROWLEFT") moveQuestion(-1);
+  else if (key === "ARROWRIGHT" || key === "ENTER" || key === " ") {
+    event.preventDefault();
+    moveQuestion(1);
+  } else if (!state.review && LETTERS.includes(key) && LETTERS.indexOf(key) < state.session.questions[state.questionIndex].options.length) {
+    chooseOption(LETTERS.indexOf(key));
+  } else if (!state.review && /^[1-8]$/.test(key) && Number(key) <= state.session.questions[state.questionIndex].options.length) {
+    chooseOption(Number(key) - 1);
+  } else if (!state.review && key === "R") retryMissed();
+});
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  state.installPrompt = event;
+  installButton.hidden = false;
+});
+
+if (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+  installButton.hidden = false;
+}
+
+installButton.addEventListener("click", async () => {
+  if (state.installPrompt) {
+    state.installPrompt.prompt();
+    await state.installPrompt.userChoice;
+    state.installPrompt = null;
+    installButton.hidden = true;
+  } else {
+    notify("Trên iPhone: mở Chia sẻ trong Safari rồi chọn “Thêm vào màn hình chính”.");
+  }
+});
+
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(() => {
+    notify("Chế độ ngoại tuyến chưa bật được. Hãy mở ứng dụng qua HTTPS hoặc localhost.");
+  }));
+}
+
+renderHome();

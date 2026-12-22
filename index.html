@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#eff6ff">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Quizonthi">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="description" content="Ứng dụng luyện tập trắc nghiệm từ file Word, dùng được trên điện thoại và máy tính.">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <link rel="stylesheet" href="./styles.css">
+    <title>Quizonthi — Luyện tập trắc nghiệm</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Quizonthi, trang chủ">
+          <span class="brand-mark" aria-hidden="true">Q</span>
+          <span>Quizonthi</span>
+        </a>
+        <button id="install-button" class="button button-outline install-button" hidden>Cài ứng dụng</button>
+      </header>
+      <main id="app" class="main-content" aria-live="polite"></main>
+      <footer class="footer">Câu hỏi được xử lý ngay trên thiết bị của bạn.</footer>
+    </div>
+    <input id="file-input" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
