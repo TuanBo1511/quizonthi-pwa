@@ -9,10 +9,15 @@ const QUESTION_NUMBER_RE = /^\s*(\d{1,4})\s*[\.\)]\s+(.+)$/;
 const app = document.querySelector("#app");
 const fileInput = document.querySelector("#file-input");
 const installButton = document.querySelector("#install-button");
+const settingsButton = document.querySelector("#quiz-settings-button");
 const toast = document.querySelector("#toast");
+const savedTheme = localStorage.getItem("quizonthi-theme") === "dark" ? "dark" : "light";
+const savedQuestionNav = localStorage.getItem("quizonthi-question-nav") !== "false";
+document.body.dataset.theme = savedTheme;
+document.querySelector('meta[name="theme-color"]').content = savedTheme === "dark" ? "#0b1220" : "#eff6ff";
 const state = {
   files: [],
-  settings: { shuffleQuestions: false, shuffleAnswers: false, autoAdvance: 0 },
+  settings: { shuffleQuestions: false, shuffleAnswers: false, autoAdvance: 0, theme: savedTheme, showQuestionNav: savedQuestionNav },
   session: null,
   screen: "home",
   review: false,
@@ -81,6 +86,8 @@ function getQuestionPool() {
 
 function renderHome() {
   state.screen = "home";
+  settingsButton.hidden = true;
+  app.classList.remove("hide-question-nav");
   cancelTimer();
   const total = totalQuestions();
   const fileRows = state.files.map((file, index) => `
@@ -541,6 +548,7 @@ function wrongCount() {
 
 function renderQuiz() {
   state.screen = "quiz";
+  settingsButton.hidden = false;
   cancelTimer();
   const session = state.session;
   const n = session.questions.length;
@@ -635,6 +643,7 @@ function renderQuiz() {
         </div>
       </section>
     </div>`;
+  app.classList.toggle("hide-question-nav", !state.settings.showQuestionNav);
 
   app.querySelectorAll("[data-question]").forEach((button) => button.addEventListener("click", () => goTo(Number(button.dataset.question))));
   app.querySelectorAll("[data-option]").forEach((button) => button.addEventListener("click", () => chooseOption(Number(button.dataset.option))));
@@ -663,6 +672,59 @@ function renderQuiz() {
     dialog.showModal();
   }));
   if (!state.review && answer !== null && session.autoAdvance > 0) startAutoAdvance();
+}
+
+function openQuizSettings() {
+  if (state.screen !== "quiz" || !state.session) return;
+  const dialog = document.createElement("dialog");
+  dialog.className = "settings-dialog";
+  dialog.innerHTML = `
+    <div class="settings-dialog-header">
+      <h2>Cài đặt bài thi</h2>
+      <button class="icon-button" type="button" data-close-settings aria-label="Đóng cài đặt">×</button>
+    </div>
+    <div class="settings-dialog-body">
+      <div>
+        <label class="field-label" for="quiz-auto-advance">Tự động chuyển câu</label>
+        <select id="quiz-auto-advance" class="select">
+          <option value="0" ${state.session.autoAdvance === 0 ? "selected" : ""}>Tắt</option>
+          ${[1, 2, 3, 4, 5].map((seconds) => `<option value="${seconds}" ${state.session.autoAdvance === seconds ? "selected" : ""}>${seconds} giây</option>`).join("")}
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="quiz-theme">Giao diện</label>
+        <select id="quiz-theme" class="select">
+          <option value="light" ${state.settings.theme === "light" ? "selected" : ""}>Sáng</option>
+          <option value="dark" ${state.settings.theme === "dark" ? "selected" : ""}>Tối</option>
+        </select>
+      </div>
+      <label class="check-row"><input id="question-nav-visible" type="checkbox" ${state.settings.showQuestionNav ? "checked" : ""}> Hiện mục lục câu hỏi</label>
+    </div>`;
+  document.body.append(dialog);
+  dialog.showModal();
+  dialog.querySelector("[data-close-settings]").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.querySelector("#quiz-auto-advance").addEventListener("change", (event) => {
+    const seconds = Number(event.currentTarget.value);
+    state.settings.autoAdvance = seconds;
+    state.session.autoAdvance = seconds;
+    renderQuiz();
+  });
+  dialog.querySelector("#quiz-theme").addEventListener("change", (event) => {
+    const theme = event.currentTarget.value === "dark" ? "dark" : "light";
+    state.settings.theme = theme;
+    document.body.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#0b1220" : "#eff6ff";
+    localStorage.setItem("quizonthi-theme", theme);
+  });
+  dialog.querySelector("#question-nav-visible").addEventListener("change", (event) => {
+    state.settings.showQuestionNav = event.currentTarget.checked;
+    app.classList.toggle("hide-question-nav", !state.settings.showQuestionNav);
+    localStorage.setItem("quizonthi-question-nav", String(state.settings.showQuestionNav));
+  });
 }
 
 function findAllowed(index, direction) {
@@ -753,6 +815,8 @@ function retryMissed() {
 function renderResult() {
   cancelTimer();
   state.screen = "result";
+  settingsButton.hidden = true;
+  app.classList.remove("hide-question-nav");
   const session = state.session;
   const count = session.questions.length;
   const correct = correctCount();
@@ -851,6 +915,8 @@ installButton.addEventListener("click", async () => {
     notify("Mở menu Chia sẻ của trình duyệt rồi chọn “Thêm vào màn hình chính”.");
   }
 });
+
+settingsButton.addEventListener("click", openQuizSettings);
 
 document.querySelector(".brand").addEventListener("click", (event) => {
   if (state.screen === "home") return;

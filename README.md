@@ -23,4 +23,4 @@ Host these files at an HTTPS address, open that address in Safari on the iPhone,
 - Correct answers declared with `Đáp án: A` / `Answer: A`, or marked with `*`, bold, underline, or highlight
 - Optional `Giải thích:` text, images in question/answer/explanation paragraphs, and paragraphs inside tables
 
-The app supports shuffling, a 0–5 second auto-advance setting, keyboard navigation, short correct/incorrect answer tones, review, scoring, and retrying missed or unanswered questions. Image conversion from unsupported Word formats may not be available in the browser.
+The app supports shuffling, adjustable 0–5 second auto-advance, light/dark appearance, a hideable question index, keyboard navigation, short correct/incorrect answer tones, review, scoring, and retrying missed or unanswered questions. During a quiz, use **Cài đặt** in the top bar to change the auto-advance delay, appearance, or question index visibility. Image conversion from unsupported Word formats may not be available in the browser.
