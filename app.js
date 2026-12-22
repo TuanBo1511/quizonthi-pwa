@@ -52,7 +52,7 @@ function updateChromeLanguage() {
     ? "Practice quizzes from Word files on your phone or computer."
     : "Ứng dụng luyện tập trắc nghiệm từ file Word, dùng được trên điện thoại và máy tính.";
   document.querySelector(".brand").setAttribute("aria-label", tr("Cat Quiz, trang chủ", "Cat Quiz, home"));
-  document.querySelector(".footer").textContent = tr("Câu hỏi được xử lý ngay trên thiết bị của bạn.", "Questions are processed on your device.");
+  document.querySelector(".footer").textContent = "dokhactuan1511@gmail.com";
   submitButton.textContent = tr("Nộp bài", "Submit");
   settingsButton.title = tr("Cài đặt", "Settings");
   settingsButton.setAttribute("aria-label", tr("Cài đặt", "Settings"));
@@ -174,7 +174,6 @@ function renderHome() {
           </div>
         </div>
         <button class="button button-primary button-block" id="start-quiz" type="button" ${total ? "" : "disabled"}>${tr("Bắt đầu làm bài", "Start quiz")} <span aria-hidden="true">→</span></button>
-        <p class="settings-note">dokhactuan1511@gmail.com</p>
       </section>
     </div>`;
 
