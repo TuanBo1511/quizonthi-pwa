@@ -35,7 +35,7 @@ button { -webkit-tap-highlight-color: transparent; }
   background: rgba(255,255,255,.92); border-bottom: 1px solid var(--line);
 }
 .topbar-actions { display: flex; align-items: center; gap: 8px; }
-.settings-open-button { min-height: 40px; padding: 0 12px; }
+.settings-open-button { width: 40px; min-height: 40px; padding: 0; font-size: 19px; }
 .brand { display: inline-flex; gap: 10px; align-items: center; color: var(--ink); text-decoration: none; font-weight: 800; letter-spacing: -.03em; }
 .brand-mark { width: 36px; height: 36px; flex: none; display: block; object-fit: cover; border-radius: 11px; }
 .main-content { width: min(1180px, 100%); margin: 0 auto; padding: 34px 24px 44px; flex: 1; }
@@ -206,7 +206,7 @@ body[data-theme="dark"] .image-dialog img { background: var(--surface); }
 @media (max-width: 760px) {
   .topbar { height: 58px; padding: 0 16px; }
   .topbar-actions { gap: 6px; }
-  .settings-open-button { min-height: 38px; padding: 0 10px; font-size: 12px; }
+  .settings-open-button { width: 38px; min-height: 38px; padding: 0; font-size: 18px; }
   .main-content { padding: 25px 15px 30px; }
   .home-grid { grid-template-columns: 1fr; }
   .panel { padding: 19px; }
@@ -236,6 +236,7 @@ body[data-theme="dark"] .image-dialog img { background: var(--surface); }
   .brand-mark { width: 32px; height: 32px; }
   .topbar-actions { gap: 4px; }
   .topbar-actions .button { padding: 0 8px; font-size: 11px; }
+  .topbar-actions .settings-open-button { width: 36px; padding: 0; font-size: 17px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

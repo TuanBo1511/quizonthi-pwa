@@ -87,6 +87,7 @@ function getQuestionPool() {
 function renderHome() {
   state.screen = "home";
   settingsButton.hidden = true;
+  installButton.hidden = !state.installPrompt && !isAppleMobile;
   app.classList.remove("hide-question-nav");
   cancelTimer();
   const total = totalQuestions();
@@ -549,6 +550,7 @@ function wrongCount() {
 function renderQuiz() {
   state.screen = "quiz";
   settingsButton.hidden = false;
+  installButton.hidden = true;
   cancelTimer();
   const session = state.session;
   const n = session.questions.length;
@@ -816,6 +818,7 @@ function renderResult() {
   cancelTimer();
   state.screen = "result";
   settingsButton.hidden = true;
+  installButton.hidden = true;
   app.classList.remove("hide-question-nav");
   const session = state.session;
   const count = session.questions.length;
@@ -888,7 +891,7 @@ document.addEventListener("keydown", (event) => {
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   state.installPrompt = event;
-  installButton.hidden = false;
+  if (state.screen === "home") installButton.hidden = false;
 });
 
 const isAppleMobile = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
