@@ -610,6 +610,7 @@ function renderQuiz() {
   const previous = findAllowed(index, -1);
   const next = findAllowed(index, 1);
   const missed = missedCount();
+  const wrong = wrongCount();
 
   app.innerHTML = `
     <div class="quiz-layout">
@@ -644,7 +645,7 @@ function renderQuiz() {
         </div>
         <div class="quiz-controls">
           <button class="button button-outline" id="previous-question" type="button" ${previous < 0 ? "disabled" : ""}>← Trước</button>
-          ${state.review ? '<button class="button button-outline" id="controls-result" type="button">Kết quả</button>' : `<button class="button button-warning" id="retry-question" type="button" ${missed ? "" : "disabled"}>Làm lại câu sai (${missed})</button>`}
+          ${state.review ? '<button class="button button-outline" id="controls-result" type="button">Kết quả</button>' : `<button class="button button-warning" id="retry-question" type="button" ${missed ? "" : "disabled"}>Làm lại câu sai (${wrong})</button>`}
           <button class="button button-primary" id="next-question" type="button" ${next < 0 ? "disabled" : ""}>Sau →</button>
         </div>
       </section>
@@ -853,7 +854,7 @@ function renderResult() {
       </div>
       <div class="result-actions">
         <button class="button button-primary" id="review-quiz" type="button">Xem lại bài làm</button>
-        <button class="button button-warning" id="retry-missed" type="button" ${missed ? "" : "disabled"}>Làm lại câu sai (${missed})</button>
+        <button class="button button-warning" id="retry-missed" type="button" ${missed ? "" : "disabled"}>Làm lại câu sai (${wrong})</button>
         <button class="button button-outline" id="retry-all" type="button">Làm lại toàn bộ</button>
         <button class="button button-outline" id="result-home" type="button">Về trang chủ</button>
       </div>
