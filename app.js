@@ -19,6 +19,7 @@ const savedSoundEnabled = localStorage.getItem("quizonthi-sound") !== "false";
 const correctAnswerAudio = new Audio("./sound.mp3");
 correctAnswerAudio.preload = "auto";
 correctAnswerAudio.playbackRate = 1;
+correctAnswerAudio.volume = 0.65;
 document.body.dataset.theme = savedTheme;
 document.querySelector('meta[name="theme-color"]').content = savedTheme === "dark" ? "#0b1220" : "#eff6ff";
 const state = {
