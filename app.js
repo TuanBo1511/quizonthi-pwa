@@ -36,6 +36,8 @@ const state = {
   toastTimeout: null
 };
 let answerAudioContext = null;
+let answerChimeBuffer = null;
+let answerChimeLoading = null;
 let spellcheckerPromise = null;
 
 function tr(vietnamese, english) {
@@ -86,9 +88,48 @@ function notify(message) {
   state.toastTimeout = setTimeout(() => toast.classList.remove("visible"), 3300);
 }
 
+function prepareAnswerAudio() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return;
+  if (!answerAudioContext) answerAudioContext = new AudioContextClass();
+  if (answerChimeLoading) return;
+  answerChimeLoading = fetch("./sound.wav")
+    .then((response) => {
+      if (!response.ok) throw new Error(`Could not load answer sound: ${response.status}`);
+      return response.arrayBuffer();
+    })
+    .then((data) => answerAudioContext.decodeAudioData(data))
+    .then((buffer) => { answerChimeBuffer = buffer; })
+    .catch((error) => {
+      answerChimeLoading = null;
+      console.warn("Could not preload the answer sound.", error);
+    });
+}
+
+function unlockAnswerAudio() {
+  prepareAnswerAudio();
+  if (answerAudioContext && answerAudioContext.state === "suspended") {
+    answerAudioContext.resume().catch((error) => console.warn("Could not resume answer audio.", error));
+  }
+}
+
+prepareAnswerAudio();
+document.addEventListener("pointerdown", unlockAnswerAudio);
+document.addEventListener("keydown", unlockAnswerAudio);
+
 function playAnswerSound(isCorrect) {
   if (!state.settings.soundEnabled) return;
   if (isCorrect) {
+    if (answerAudioContext && answerChimeBuffer) {
+      const source = answerAudioContext.createBufferSource();
+      const gain = answerAudioContext.createGain();
+      source.buffer = answerChimeBuffer;
+      gain.gain.value = correctAnswerAudio.volume;
+      source.connect(gain);
+      gain.connect(answerAudioContext.destination);
+      source.start();
+      return;
+    }
     correctAnswerAudio.currentTime = 0;
     correctAnswerAudio.play().catch(() => {
       notify(tr("Không phát được âm thanh đáp án.", "Could not play the answer sound."));
