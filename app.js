@@ -647,13 +647,14 @@ function renderQuiz() {
   });
   const activePart = question.partNumber ? parts.get(question.partNumber) : null;
   const activePartProgress = parts.size > 1 && activePart ? `
-    <div class="quiz-current-part">
+    <button class="quiz-current-part" id="current-part-index-button" type="button"
+      aria-label="Mở mục lục câu hỏi, Phần ${activePart.partNumber}: đã làm ${activePart.completed}/${activePart.count} câu">
       <div class="quiz-current-part-summary"><strong>Phần ${activePart.partNumber}</strong><span>Đã làm ${activePart.completed}/${activePart.count} câu</span></div>
       <div class="quiz-part-progress-track" role="progressbar" aria-label="Tiến độ Phần ${activePart.partNumber}: ${activePart.completed}/${activePart.count} câu"
         aria-valuemin="0" aria-valuemax="${activePart.count}" aria-valuenow="${activePart.completed}">
         <div class="quiz-part-progress-value" style="width:${activePart.completed / activePart.count * 100}%"></div>
       </div>
-    </div>` : "";
+    </button>` : "";
 
   app.innerHTML = `
     <div class="quiz-layout">
@@ -687,6 +688,8 @@ function renderQuiz() {
   app.querySelectorAll("[data-option]").forEach((button) => button.addEventListener("click", () => chooseOption(Number(button.dataset.option))));
   app.querySelector("#previous-question").addEventListener("click", () => moveQuestion(-1));
   app.querySelector("#next-question").addEventListener("click", () => moveQuestion(1));
+  const currentPartButton = app.querySelector("#current-part-index-button");
+  if (currentPartButton) currentPartButton.addEventListener("click", () => openQuestionIndex());
   if (state.review) {
     app.querySelector("#controls-result").addEventListener("click", renderResult);
     app.querySelector("#filter-all").addEventListener("click", () => setReviewFilter("all"));
@@ -849,7 +852,7 @@ function openQuestionIndex(settingsDialog) {
       const index = Number(button.dataset.indexQuestion);
       state.reviewFilter = "all";
       dialog.close();
-      settingsDialog.close();
+      if (settingsDialog) settingsDialog.close();
       goTo(index);
     });
   });
