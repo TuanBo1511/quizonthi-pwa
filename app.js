@@ -10,16 +10,16 @@ const QUESTION_NUMBER_RE = /^\s*(\d{1,4})\s*[\.\)]\s+(.+)$/;
 
 const app = document.querySelector("#app");
 const fileInput = document.querySelector("#file-input");
-const installButton = document.querySelector("#install-button");
 const submitButton = document.querySelector("#quiz-submit-button");
 const settingsButton = document.querySelector("#quiz-settings-button");
 const toast = document.querySelector("#toast");
 const savedTheme = localStorage.getItem("quizonthi-theme") === "dark" ? "dark" : "light";
+const savedLanguage = localStorage.getItem("quizonthi-language") === "en" ? "en" : "vi";
 document.body.dataset.theme = savedTheme;
 document.querySelector('meta[name="theme-color"]').content = savedTheme === "dark" ? "#0b1220" : "#eff6ff";
 const state = {
   files: [],
-  settings: { shuffleQuestions: false, shuffleAnswers: false, autoAdvance: 0, theme: savedTheme },
+  settings: { shuffleQuestions: false, shuffleAnswers: false, autoAdvance: 0, theme: savedTheme, language: savedLanguage },
   session: null,
   screen: "home",
   review: false,
@@ -27,11 +27,36 @@ const state = {
   questionIndex: 0,
   timer: null,
   timerStarted: 0,
-  installPrompt: null,
   toastTimeout: null
 };
 let answerAudioContext = null;
 let spellcheckerPromise = null;
+
+function tr(vietnamese, english) {
+  return state.settings.language === "en" ? english : vietnamese;
+}
+
+function questionUnit(count) {
+  return state.settings.language === "en" && count === 1 ? "question" : tr("câu", "questions");
+}
+
+function secondUnit(count) {
+  return state.settings.language === "en" && count === 1 ? "second" : tr("giây", "seconds");
+}
+
+function updateChromeLanguage() {
+  const english = state.settings.language === "en";
+  document.documentElement.lang = english ? "en" : "vi";
+  document.title = english ? "Cat Quiz — Practice quizzes" : "Cat Quiz — Luyện tập trắc nghiệm";
+  document.querySelector('meta[name="description"]').content = english
+    ? "Practice quizzes from Word files on your phone or computer."
+    : "Ứng dụng luyện tập trắc nghiệm từ file Word, dùng được trên điện thoại và máy tính.";
+  document.querySelector(".brand").setAttribute("aria-label", tr("Cat Quiz, trang chủ", "Cat Quiz, home"));
+  document.querySelector(".footer").textContent = tr("Câu hỏi được xử lý ngay trên thiết bị của bạn.", "Questions are processed on your device.");
+  submitButton.textContent = tr("Nộp bài", "Submit");
+  settingsButton.title = tr("Cài đặt", "Settings");
+  settingsButton.setAttribute("aria-label", tr("Cài đặt", "Settings"));
+}
 
 function getVietnameseSpellchecker() {
   if (!spellcheckerPromise) {
@@ -82,7 +107,7 @@ function playAnswerSound(isCorrect) {
   };
   if (context.state === "suspended") {
     context.resume().then(play).catch(() => {
-      notify("Trình duyệt chưa cho phép phát âm thanh. Hãy thử chọn đáp án lại.");
+      notify(tr("Trình duyệt chưa cho phép phát âm thanh. Hãy thử chọn đáp án lại.", "The browser blocked audio. Try selecting an answer again."));
     });
   } else {
     play();
@@ -105,50 +130,50 @@ function getQuestionPool() {
 function renderHome() {
   state.screen = "home";
   submitButton.hidden = true;
-  settingsButton.hidden = true;
-  installButton.hidden = !state.installPrompt && !isAppleMobile;
+  settingsButton.hidden = false;
   cancelTimer();
+  updateChromeLanguage();
   const total = totalQuestions();
   const fileRows = state.files.map((file, index) => `
     <div class="file-row">
       <span class="file-name">${escapeText(file.name)}</span>
-      <span class="file-count">${file.questions.length} câu${file.correctionCount ? ` · sửa ${file.correctionCount} từ` : ""}</span>
-      <button class="icon-button" type="button" data-remove-file="${index}" aria-label="Xóa ${escapeText(file.name)}">×</button>
+      <span class="file-count">${file.questions.length} ${questionUnit(file.questions.length)}${file.correctionCount ? ` · ${tr(`sửa ${file.correctionCount} từ`, `${file.correctionCount} ${file.correctionCount === 1 ? "word" : "words"} corrected`)}` : ""}</span>
+      <button class="icon-button" type="button" data-remove-file="${index}" aria-label="${tr("Xóa", "Remove")} ${escapeText(file.name)}">×</button>
     </div>`).join("");
   const warnings = state.files.flatMap((file) => file.warnings.map((warning) => `${file.name}: ${warning}`));
 
   app.innerHTML = `
     <section class="home-heading">
-      <p class="eyebrow">Học nhẹ nhàng, nhớ lâu hơn</p>
-      <h1>Luyện tập trắc nghiệm</h1>
+      <p class="eyebrow">${tr("Học nhẹ nhàng, nhớ lâu hơn", "Learn at your pace, remember more")}</p>
+      <h1>${tr("Luyện tập trắc nghiệm", "Practice quizzes")}</h1>
     </section>
     <div class="home-grid">
       <section class="card panel">
-        <h2>Nạp đề thi</h2>
-        <p class="subtle">Thêm một hoặc nhiều file .docx để gộp thành một bộ câu hỏi.</p>
+        <h2>${tr("Nạp đề thi", "Load a quiz")}</h2>
+        <p class="subtle">${tr("Thêm một hoặc nhiều file .docx để gộp thành một bộ câu hỏi.", "Add one or more .docx files to combine them into a quiz.")}</p>
         <div class="upload-zone">
           <div class="upload-icon" aria-hidden="true">↥</div>
-          <button class="button button-primary" id="choose-files" type="button">Chọn file Word</button>
+          <button class="button button-primary" id="choose-files" type="button">${tr("Chọn file Word", "Choose Word files")}</button>
         </div>
-        <div class="file-list">${fileRows || '<p class="file-empty">Chưa có file nào được chọn.</p>'}</div>
-        <div class="total-count"><span>Tổng số câu hợp lệ</span><strong>${total} câu</strong></div>
-        ${warnings.length ? `<div class="warnings"><strong>Cần chú ý</strong><br>${warnings.map(escapeText).join("<br>")}</div>` : ""}
+        <div class="file-list">${fileRows || `<p class="file-empty">${tr("Chưa có file nào được chọn.", "No files selected.")}</p>`}</div>
+        <div class="total-count"><span>${tr("Tổng số câu hợp lệ", "Total valid questions")}</span><strong>${total} ${questionUnit(total)}</strong></div>
+        ${warnings.length ? `<div class="warnings"><strong>${tr("Cần chú ý", "Please note")}</strong><br>${warnings.map(escapeText).join("<br>")}</div>` : ""}
       </section>
       <section class="card panel">
-        <h2>Cài đặt bài làm</h2>
-        <p class="subtle">Tùy chỉnh cách ôn tập của bạn.</p>
+        <h2>${tr("Cài đặt bài làm", "Quiz options")}</h2>
+        <p class="subtle">${tr("Tùy chỉnh cách ôn tập của bạn.", "Customize your practice session.")}</p>
         <div class="settings-list">
-          <label class="check-row"><input id="shuffle-questions" type="checkbox" ${state.settings.shuffleQuestions ? "checked" : ""}> Trộn thứ tự câu hỏi</label>
-          <label class="check-row"><input id="shuffle-answers" type="checkbox" ${state.settings.shuffleAnswers ? "checked" : ""}> Trộn thứ tự đáp án</label>
+          <label class="check-row"><input id="shuffle-questions" type="checkbox" ${state.settings.shuffleQuestions ? "checked" : ""}> ${tr("Trộn thứ tự câu hỏi", "Shuffle questions")}</label>
+          <label class="check-row"><input id="shuffle-answers" type="checkbox" ${state.settings.shuffleAnswers ? "checked" : ""}> ${tr("Trộn thứ tự đáp án", "Shuffle answers")}</label>
           <div>
-            <label class="field-label" for="auto-advance">Tự động chuyển câu</label>
+            <label class="field-label" for="auto-advance">${tr("Tự động chuyển câu", "Auto-advance")}</label>
             <select id="auto-advance" class="select">
-              <option value="0">Tắt</option>
-              ${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${state.settings.autoAdvance === n ? "selected" : ""}>${n} giây</option>`).join("")}
+              <option value="0">${tr("Tắt", "Off")}</option>
+              ${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${state.settings.autoAdvance === n ? "selected" : ""}>${n} ${secondUnit(n)}</option>`).join("")}
             </select>
           </div>
         </div>
-        <button class="button button-primary button-block" id="start-quiz" type="button" ${total ? "" : "disabled"}>Bắt đầu làm bài <span aria-hidden="true">→</span></button>
+        <button class="button button-primary button-block" id="start-quiz" type="button" ${total ? "" : "disabled"}>${tr("Bắt đầu làm bài", "Start quiz")} <span aria-hidden="true">→</span></button>
         <p class="settings-note">dokhactuan1511@gmail.com</p>
       </section>
     </div>`;
@@ -176,30 +201,33 @@ fileInput.addEventListener("change", async (event) => {
   const files = Array.from(event.currentTarget.files || []);
   event.currentTarget.value = "";
   if (!files.length) return;
-  notify(`Đang đọc ${files.length} file Word…`);
+  notify(tr(`Đang đọc ${files.length} file Word…`, `Reading ${files.length} Word ${files.length === 1 ? "file" : "files"}…`));
   let spellchecker;
   try {
     spellchecker = await getVietnameseSpellchecker();
   } catch (error) {
-    notify(`Không thể nạp đề: ${error.message || "Không tải được từ điển chính tả."}`);
+    notify(tr(`Không thể nạp đề: ${error.message || "Không tải được từ điển chính tả."}`, `Could not load quiz: ${error.message || "The spell-check dictionary could not be loaded."}`));
     return;
   }
   let imported = 0;
   for (const file of files) {
     try {
       if (!file.name.toLowerCase().endsWith(".docx")) {
-        throw new Error("Chỉ hỗ trợ .docx. Hãy mở file .doc bằng Word và lưu lại dưới dạng .docx.");
+        throw new Error(tr("Chỉ hỗ trợ .docx. Hãy mở file .doc bằng Word và lưu lại dưới dạng .docx.", "Only .docx files are supported. Open the .doc file in Word and save it as .docx."));
       }
       const { questions, warnings } = await parseDocx(file);
       const correctionCount = questions.reduce((sum, question) => sum + spellchecker.correctQuestion(question), 0);
       state.files.push({ name: file.name, size: file.size, questions, warnings, correctionCount });
       imported += 1;
     } catch (error) {
-      notify(`${file.name}: ${error.message || "Không đọc được file."}`);
+      notify(tr(`${file.name}: ${error.message || "Không đọc được file."}`, `${file.name}: ${error.message || "Could not read the file."}`));
     }
   }
   renderHome();
-  if (imported) notify(`Đã nạp ${imported} file; tự sửa ${state.files.slice(-imported).reduce((sum, file) => sum + file.correctionCount, 0)} từ có gợi ý duy nhất.`);
+  if (imported) {
+    const corrected = state.files.slice(-imported).reduce((sum, file) => sum + file.correctionCount, 0);
+    notify(tr(`Đã nạp ${imported} file; tự sửa ${corrected} từ có gợi ý duy nhất.`, `Loaded ${imported} ${imported === 1 ? "file" : "files"}; corrected ${corrected} ${corrected === 1 ? "word" : "words"} with a single suggestion.`));
+  }
 });
 
 function normalizeText(text) {
@@ -228,13 +256,13 @@ function readZipEntries(buffer) {
       break;
     }
   }
-  if (end < 0) throw new Error("Tệp .docx không có cấu trúc ZIP hợp lệ.");
+  if (end < 0) throw new Error(tr("Tệp .docx không có cấu trúc ZIP hợp lệ.", "The .docx file does not have a valid ZIP structure."));
 
   const entries = new Map();
   const count = view.getUint16(end + 10, true);
   let offset = view.getUint32(end + 16, true);
   for (let entry = 0; entry < count; entry += 1) {
-    if (view.getUint32(offset, true) !== 0x02014b50) throw new Error("Tệp Word bị lỗi cấu trúc.");
+    if (view.getUint32(offset, true) !== 0x02014b50) throw new Error(tr("Tệp Word bị lỗi cấu trúc.", "The Word file has a damaged structure."));
     const method = view.getUint16(offset + 10, true);
     const compressedSize = view.getUint32(offset + 20, true);
     const nameLength = view.getUint16(offset + 28, true);
@@ -255,13 +283,13 @@ async function inflateEntry(entry) {
   if (!entry) return null;
   if (entry.method === 0) return entry.data;
   if (entry.method !== 8 || typeof DecompressionStream === "undefined") {
-    throw new Error("Trình duyệt chưa hỗ trợ giải nén file Word này. Hãy cập nhật Safari/iOS rồi thử lại.");
+    throw new Error(tr("Trình duyệt chưa hỗ trợ giải nén file Word này. Hãy cập nhật Safari/iOS rồi thử lại.", "This browser cannot extract this Word file. Update Safari/iOS and try again."));
   }
   try {
     const stream = new Blob([entry.data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
     return new Uint8Array(await new Response(stream).arrayBuffer());
   } catch {
-    throw new Error("Không thể giải nén file Word. Tệp có thể bị lỗi hoặc trình duyệt quá cũ.");
+    throw new Error(tr("Không thể giải nén file Word. Tệp có thể bị lỗi hoặc trình duyệt quá cũ.", "Could not extract the Word file. It may be damaged or the browser may be outdated."));
   }
 }
 
@@ -272,7 +300,7 @@ async function zipText(entries, name) {
 
 function parseXml(xml, label) {
   const parsed = new DOMParser().parseFromString(xml, "application/xml");
-  if (parsed.querySelector("parsererror")) throw new Error(`Không đọc được phần ${label} trong file Word.`);
+  if (parsed.querySelector("parsererror")) throw new Error(tr(`Không đọc được phần ${label} trong file Word.`, "Could not read a section of the Word file."));
   return parsed;
 }
 
@@ -295,7 +323,7 @@ function mediaMime(path) {
 async function parseDocx(file) {
   const entries = readZipEntries(await file.arrayBuffer());
   const documentXml = await zipText(entries, "word/document.xml");
-  if (!documentXml) throw new Error("Không tìm thấy nội dung tài liệu Word.");
+  if (!documentXml) throw new Error(tr("Không tìm thấy nội dung tài liệu Word.", "No content was found in the Word document."));
   const document = parseXml(documentXml, "nội dung");
   const relXml = await zipText(entries, "word/_rels/document.xml.rels");
   const relationships = new Map();
@@ -348,7 +376,7 @@ async function parseDocx(file) {
     }
   };
   const body = Array.from(document.getElementsByTagName("*")).find((element) => localName(element) === "body");
-  if (!body) throw new Error("Tài liệu không có phần nội dung.");
+  if (!body) throw new Error(tr("Tài liệu không có phần nội dung.", "The document has no body content."));
   await collectParagraphs(body);
   return parseQuestionRows(paragraphRows, file.name);
 }
@@ -388,14 +416,14 @@ function makeQuestion(current, warnings, fileName) {
     lines = lines.slice(0, 1);
   }
   options = options.filter((option) => option.text.trim() || option.images?.length);
-  const text = lines.map(([line]) => line).join("\n").trim() || (current.images.length ? "Quan sát hình và chọn đáp án đúng:" : "");
+  const text = lines.map(([line]) => line).join("\n").trim() || (current.images.length ? tr("Quan sát hình và chọn đáp án đúng:", "Look at the image and choose the correct answer:") : "");
   const label = current.label;
   if (!text) {
-    warnings.push(`Câu ${label}: thiếu nội dung câu hỏi, đã bỏ qua.`);
+    warnings.push(tr(`Câu ${label}: thiếu nội dung câu hỏi, đã bỏ qua.`, `Question ${label}: missing question text; skipped.`));
     return null;
   }
   if (options.length < 2) {
-    warnings.push(`Câu ${label}: có ít hơn 2 đáp án lựa chọn, đã bỏ qua.`);
+    warnings.push(tr(`Câu ${label}: có ít hơn 2 đáp án lựa chọn, đã bỏ qua.`, `Question ${label}: fewer than 2 answer choices; skipped.`));
     return null;
   }
   let correct = current.answer ? options.findIndex((option) => option.letter === current.answer) : -1;
@@ -404,11 +432,11 @@ function makeQuestion(current, warnings, fileName) {
     const marked = options.map((option, index) => option.marked ? index : -1).filter((index) => index >= 0);
     if (marked.length && marked.length < options.length) {
       correct = marked[0];
-      if (marked.length > 1) warnings.push(`Câu ${label}: có nhiều đáp án được đánh dấu; lấy đáp án đầu tiên.`);
+      if (marked.length > 1) warnings.push(tr(`Câu ${label}: có nhiều đáp án được đánh dấu; lấy đáp án đầu tiên.`, `Question ${label}: multiple answers were marked; using the first one.`));
     }
   }
   if (correct < 0) {
-    warnings.push(`Câu ${label}: không tìm thấy đáp án đúng, đã bỏ qua.`);
+    warnings.push(tr(`Câu ${label}: không tìm thấy đáp án đúng, đã bỏ qua.`, `Question ${label}: no correct answer found; skipped.`));
     return null;
   }
   return {
@@ -582,8 +610,8 @@ function renderQuiz() {
   state.screen = "quiz";
   submitButton.hidden = state.review;
   settingsButton.hidden = false;
-  installButton.hidden = true;
   cancelTimer();
+  updateChromeLanguage();
   const session = state.session;
   const n = session.questions.length;
   const index = Math.max(0, Math.min(state.questionIndex, n - 1));
@@ -608,7 +636,7 @@ function renderQuiz() {
       status = "dimmed";
     }
     const images = (question.optionImages[optionIndex] || []).map((image) =>
-      `<img class="option-image" src="${image}" alt="Hình ảnh trong đáp án ${LETTERS[optionIndex]}" data-zoom>`
+      `<img class="option-image" src="${image}" alt="${tr("Hình ảnh trong đáp án", "Image in answer")} ${LETTERS[optionIndex]}" data-zoom>`
     ).join("");
     return `<button type="button" class="option ${status}" data-option="${optionIndex}" ${answer !== null || state.review ? "disabled" : ""}>
       <span class="option-letter">${letter}</span><span class="option-copy">${escapeText(option)}${images}</span>
@@ -617,21 +645,21 @@ function renderQuiz() {
   let feedback = "";
   let feedbackClass = "";
   if (answer === null && state.review) {
-    feedback = `Bạn chưa trả lời câu này — đáp án đúng là ${LETTERS[question.correct]}`;
+    feedback = tr(`Bạn chưa trả lời câu này — đáp án đúng là ${LETTERS[question.correct]}`, `You left this blank — the correct answer is ${LETTERS[question.correct]}`);
     feedbackClass = "pending";
   } else if (answer !== null && answer === question.correct) {
-    feedback = "✓ Chính xác!";
+    feedback = tr("✓ Chính xác!", "✓ Correct!");
     feedbackClass = "correct";
   } else if (answer !== null) {
-    feedback = `Chưa đúng — bạn chọn ${LETTERS[answer]}, đáp án đúng là ${LETTERS[question.correct]}`;
+    feedback = tr(`Chưa đúng — bạn chọn ${LETTERS[answer]}, đáp án đúng là ${LETTERS[question.correct]}`, `Incorrect — you chose ${LETTERS[answer]}; the correct answer is ${LETTERS[question.correct]}`);
     feedbackClass = "wrong";
   }
-  const explanation = reveal && question.explanation ? `<p class="explanation">Giải thích: ${escapeText(question.explanation)}</p>` : "";
+  const explanation = reveal && question.explanation ? `<p class="explanation">${tr("Giải thích:", "Explanation:")} ${escapeText(question.explanation)}</p>` : "";
   const explanationImages = reveal ? question.explanationImages.map((image) =>
-    `<img class="question-image" src="${image}" alt="Hình trong phần giải thích" data-zoom>`
+    `<img class="question-image" src="${image}" alt="${tr("Hình trong phần giải thích", "Image in the explanation")}" data-zoom>`
   ).join("") : "";
   const questionImages = question.images.map((image) =>
-    `<img class="question-image" src="${image}" alt="Hình minh họa câu hỏi" data-zoom>`
+    `<img class="question-image" src="${image}" alt="${tr("Hình minh họa câu hỏi", "Question illustration")}" data-zoom>`
   ).join("");
   const previous = findAllowed(index, -1);
   const next = findAllowed(index, 1);
@@ -647,27 +675,27 @@ function renderQuiz() {
     parts.set(partNumber, part);
   });
   const activePart = parts.get(question.partNumber || 0);
-  const activePartName = activePart.partNumber ? `Phần ${activePart.partNumber}` : "bài làm";
+  const activePartName = activePart.partNumber ? tr(`Phần ${activePart.partNumber}`, `Part ${activePart.partNumber}`) : tr("bài làm", "quiz");
   const activePartQuestionButtons = activePart ? activePart.questionIndices.map((questionIndex, partQuestionIndex) => {
     const status = isCorrect(questionIndex) ? "correct" : isWrong(questionIndex) ? "wrong" : "pending";
-    const statusLabel = status === "correct" ? "đúng" : status === "wrong" ? "sai" : "chưa làm";
+    const statusLabel = status === "correct" ? tr("đúng", "correct") : status === "wrong" ? tr("sai", "incorrect") : tr("chưa làm", "unanswered");
     const questionNumber = partQuestionIndex + 1;
     return `<button class="question-chip part-question-chip ${status} ${questionIndex === index ? "current" : ""}" type="button"
-      data-current-part-question="${questionIndex}" aria-label="Câu ${questionNumber}, ${statusLabel}"
+      data-current-part-question="${questionIndex}" aria-label="${tr("Câu", "Question")} ${questionNumber}, ${statusLabel}"
       ${questionIndex === index ? 'aria-current="step"' : ""}>${questionNumber}</button>`;
   }).join("") : "";
   const activePartHeading = parts.size > 1 && activePart ? `
     <button class="quiz-current-part-heading" id="current-part-index-button" type="button"
-      aria-label="Mở mục lục câu hỏi, Phần ${activePart.partNumber}: đã làm ${activePart.completed}/${activePart.count} câu">
-      <div class="quiz-current-part-summary"><strong>Phần ${activePart.partNumber}</strong><span>Đã làm ${activePart.completed}/${activePart.count} câu</span></div>
+      aria-label="${tr("Mở mục lục câu hỏi", "Open question index")}, ${tr(`Phần ${activePart.partNumber}`, `Part ${activePart.partNumber}`)}: ${tr(`đã làm ${activePart.completed}/${activePart.count} câu`, `${activePart.completed}/${activePart.count} answered`)}">
+      <div class="quiz-current-part-summary"><strong>${tr(`Phần ${activePart.partNumber}`, `Part ${activePart.partNumber}`)}</strong><span>${tr(`Đã làm ${activePart.completed}/${activePart.count} câu`, `${activePart.completed}/${activePart.count} answered`)}</span></div>
     </button>` : "";
   const activePartProgress = activePart ? `
     <div class="quiz-current-part">
       ${activePartHeading}
-      <div class="quiz-current-question-strip" role="group" aria-label="Danh sách câu hỏi của ${activePartName}">
+      <div class="quiz-current-question-strip" role="group" aria-label="${tr("Danh sách câu hỏi của", "Question list for")} ${activePartName}">
         ${activePartQuestionButtons}
       </div>
-      <div class="quiz-part-progress-track" role="progressbar" aria-label="Tiến độ ${activePartName}: ${activePart.completed}/${activePart.count} câu"
+      <div class="quiz-part-progress-track" role="progressbar" aria-label="${tr("Tiến độ", "Progress")} ${activePartName}: ${activePart.completed}/${activePart.count} ${questionUnit(activePart.count)}"
         aria-valuemin="0" aria-valuemax="${activePart.count}" aria-valuenow="${activePart.completed}">
         <div class="quiz-part-progress-value" style="width:${activePart.completed / activePart.count * 100}%"></div>
       </div>
@@ -677,10 +705,10 @@ function renderQuiz() {
     <div class="quiz-layout">
       <section class="quiz-main">
         <div class="quiz-header">
-          <h1 class="question-number">Câu ${displayedQuestionNumber} / ${displayedQuestions.length}</h1>
-          <span class="badge">${state.review ? "Xem lại bài làm" : escapeText(session.title)}</span>
+          <h1 class="question-number">${tr("Câu", "Question")} ${displayedQuestionNumber} / ${displayedQuestions.length}</h1>
+          <span class="badge">${state.review ? tr("Xem lại bài làm", "Review answers") : escapeText(({ "Làm bài": tr("Làm bài", "Quiz"), "Làm lại câu sai": tr("Làm lại câu sai", "Retry missed questions"), "Làm lại toàn bộ": tr("Làm lại toàn bộ", "Retry all questions") })[session.title] || session.title)}</span>
           <span class="timer" id="timer-label"></span>
-          ${state.review ? `<div class="review-tools"><button class="button ${state.reviewFilter === "all" ? "button-soft" : "button-outline"}" id="filter-all" type="button">Tất cả</button><button class="button ${state.reviewFilter === "missed" ? "button-soft" : "button-outline"}" id="filter-missed" type="button">Sai / bỏ trống</button></div>` : ""}
+          ${state.review ? `<div class="review-tools"><button class="button ${state.reviewFilter === "all" ? "button-soft" : "button-outline"}" id="filter-all" type="button">${tr("Tất cả", "All")}</button><button class="button ${state.reviewFilter === "missed" ? "button-soft" : "button-outline"}" id="filter-missed" type="button">${tr("Sai / bỏ trống", "Incorrect / unanswered")}</button></div>` : ""}
         </div>
         <div class="quiz-scroll">
           <article class="card question-card">
@@ -695,9 +723,9 @@ function renderQuiz() {
         </div>
         <div class="quiz-controls">
           ${activePartProgress}
-          <button class="button button-outline" id="previous-question" type="button" ${previous < 0 ? "disabled" : ""}>← Trước</button>
-          ${state.review ? '<button class="button button-outline" id="controls-result" type="button">Kết quả</button>' : `<button class="button button-warning" id="retry-question" type="button" ${missed ? "" : "disabled"}>Làm lại câu sai (${wrong})</button>`}
-          <button class="button button-primary" id="next-question" type="button" ${next < 0 ? "disabled" : ""}>Sau →</button>
+          <button class="button button-outline" id="previous-question" type="button" ${previous < 0 ? "disabled" : ""}>← ${tr("Trước", "Previous")}</button>
+          ${state.review ? `<button class="button button-outline" id="controls-result" type="button">${tr("Kết quả", "Results")}</button>` : `<button class="button button-warning" id="retry-question" type="button" ${missed ? "" : "disabled"}>${tr("Làm lại câu sai", "Retry missed")} (${wrong})</button>`}
+          <button class="button button-primary" id="next-question" type="button" ${next < 0 ? "disabled" : ""}>${tr("Sau", "Next")} →</button>
         </div>
       </section>
     </div>`;
@@ -738,31 +766,50 @@ function renderQuiz() {
   }));
 }
 
-function openQuizSettings() {
-  if (state.screen !== "quiz" || !state.session) return;
+function renderCurrentScreen() {
+  if (state.screen === "home") renderHome();
+  else if (state.screen === "quiz" && state.session) {
+    const resumeAutoAdvance = !state.review && state.session.autoAdvance > 0 &&
+      state.session.answers[state.questionIndex] !== null;
+    renderQuiz();
+    if (resumeAutoAdvance) startAutoAdvance();
+  }
+  else if (state.screen === "result" && state.session) renderResult();
+}
+
+function openSettings() {
+  const inQuiz = state.screen === "quiz" && Boolean(state.session);
   const dialog = document.createElement("dialog");
   dialog.className = "settings-dialog";
   dialog.innerHTML = `
     <div class="settings-dialog-header">
-      <h2>Cài đặt bài thi</h2>
-      <button class="icon-button" type="button" data-close-settings aria-label="Đóng cài đặt">×</button>
+      <h2>${tr("Cài đặt", "Settings")}</h2>
+      <button class="icon-button" type="button" data-close-settings aria-label="${tr("Đóng cài đặt", "Close settings")}">×</button>
     </div>
     <div class="settings-dialog-body">
       <div>
-        <label class="field-label" for="quiz-auto-advance">Tự động chuyển câu</label>
-        <select id="quiz-auto-advance" class="select">
-          <option value="0" ${state.session.autoAdvance === 0 ? "selected" : ""}>Tắt</option>
-          ${[1, 2, 3, 4, 5].map((seconds) => `<option value="${seconds}" ${state.session.autoAdvance === seconds ? "selected" : ""}>${seconds} giây</option>`).join("")}
+        <label class="field-label" for="quiz-theme">${tr("Giao diện", "Theme")}</label>
+        <select id="quiz-theme" class="select">
+          <option value="light" ${state.settings.theme === "light" ? "selected" : ""}>${tr("Sáng", "Light")}</option>
+          <option value="dark" ${state.settings.theme === "dark" ? "selected" : ""}>${tr("Tối", "Dark")}</option>
         </select>
       </div>
       <div>
-        <label class="field-label" for="quiz-theme">Giao diện</label>
-        <select id="quiz-theme" class="select">
-          <option value="light" ${state.settings.theme === "light" ? "selected" : ""}>Sáng</option>
-          <option value="dark" ${state.settings.theme === "dark" ? "selected" : ""}>Tối</option>
+        <label class="field-label" for="app-language">${tr("Ngôn ngữ", "Language")}</label>
+        <select id="app-language" class="select">
+          <option value="vi" ${state.settings.language === "vi" ? "selected" : ""}>Tiếng Việt</option>
+          <option value="en" ${state.settings.language === "en" ? "selected" : ""}>English</option>
         </select>
       </div>
-      <button class="button button-outline button-block" id="open-question-index" type="button">Mục lục câu hỏi</button>
+      ${inQuiz ? `
+        <div>
+          <label class="field-label" for="quiz-auto-advance">${tr("Tự động chuyển câu", "Auto-advance")}</label>
+          <select id="quiz-auto-advance" class="select">
+            <option value="0" ${state.session.autoAdvance === 0 ? "selected" : ""}>${tr("Tắt", "Off")}</option>
+            ${[1, 2, 3, 4, 5].map((seconds) => `<option value="${seconds}" ${state.session.autoAdvance === seconds ? "selected" : ""}>${seconds} ${secondUnit(seconds)}</option>`).join("")}
+          </select>
+        </div>
+        <button class="button button-outline button-block" id="open-question-index" type="button">${tr("Mục lục câu hỏi", "Question index")}</button>` : ""}
     </div>`;
   document.body.append(dialog);
   dialog.showModal();
@@ -771,7 +818,8 @@ function openQuizSettings() {
     if (event.target === dialog) dialog.close();
   });
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
-  dialog.querySelector("#quiz-auto-advance").addEventListener("change", (event) => {
+  const autoAdvanceSelect = dialog.querySelector("#quiz-auto-advance");
+  if (autoAdvanceSelect) autoAdvanceSelect.addEventListener("change", (event) => {
     const seconds = Number(event.currentTarget.value);
     state.settings.autoAdvance = seconds;
     state.session.autoAdvance = seconds;
@@ -784,7 +832,14 @@ function openQuizSettings() {
     document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#0b1220" : "#eff6ff";
     localStorage.setItem("quizonthi-theme", theme);
   });
-  dialog.querySelector("#open-question-index").addEventListener("click", () => openQuestionIndex(dialog));
+  dialog.querySelector("#app-language").addEventListener("change", (event) => {
+    state.settings.language = event.currentTarget.value === "en" ? "en" : "vi";
+    localStorage.setItem("quizonthi-language", state.settings.language);
+    dialog.addEventListener("close", () => renderCurrentScreen(), { once: true });
+    dialog.close();
+  });
+  const questionIndexButton = dialog.querySelector("#open-question-index");
+  if (questionIndexButton) questionIndexButton.addEventListener("click", () => openQuestionIndex(dialog));
 }
 
 function openQuestionIndex(settingsDialog) {
@@ -805,24 +860,24 @@ function openQuestionIndex(settingsDialog) {
   groups.sort((left, right) => left.partNumber - right.partNumber);
   const hasParts = groups.filter((group) => group.partNumber > 0).length > 1;
   const partCards = groups.map((group) => {
-    const title = group.partNumber ? `Phần ${group.partNumber}` : "Câu hỏi khác";
+    const title = group.partNumber ? tr(`Phần ${group.partNumber}`, `Part ${group.partNumber}`) : tr("Câu hỏi khác", "Other questions");
     return `
       <button class="question-index-part-button" type="button" data-open-part="${group.partNumber}"
-        aria-label="${title}, đã làm ${group.completed}/${group.indices.length} câu">
-        <span class="question-index-part-summary"><strong>${title}</strong><span>Đã làm ${group.completed}/${group.indices.length} câu</span></span>
-        <span class="quiz-part-progress-track" role="progressbar" aria-label="Tiến độ ${title}: ${group.completed}/${group.indices.length} câu"
+        aria-label="${title}, ${tr(`đã làm ${group.completed}/${group.indices.length} câu`, `${group.completed}/${group.indices.length} answered`)}">
+        <span class="question-index-part-summary"><strong>${title}</strong><span>${tr(`Đã làm ${group.completed}/${group.indices.length} câu`, `${group.completed}/${group.indices.length} answered`)}</span></span>
+        <span class="quiz-part-progress-track" role="progressbar" aria-label="${tr("Tiến độ", "Progress")} ${title}: ${group.completed}/${group.indices.length} ${questionUnit(group.indices.length)}"
           aria-valuemin="0" aria-valuemax="${group.indices.length}" aria-valuenow="${group.completed}">
           <span class="quiz-part-progress-value" style="width:${group.completed / group.indices.length * 100}%"></span>
         </span>
       </button>`;
   }).join("");
   const sections = groups.map((group) => {
-    const title = group.partNumber ? `Phần ${group.partNumber}` : "Câu hỏi khác";
+    const title = group.partNumber ? tr(`Phần ${group.partNumber}`, `Part ${group.partNumber}`) : tr("Câu hỏi khác", "Other questions");
     const partHeading = hasParts ? `
       <div class="question-index-part-view-heading">
-        <button class="button button-outline question-index-back" type="button" data-show-parts>← Tất cả phần</button>
-        <span class="question-index-part-summary"><strong>${title}</strong><span>Đã làm ${group.completed}/${group.indices.length} câu</span></span>
-        <span class="quiz-part-progress-track" role="progressbar" aria-label="Tiến độ ${title}: ${group.completed}/${group.indices.length} câu"
+        <button class="button button-outline question-index-back" type="button" data-show-parts>← ${tr("Tất cả phần", "All parts")}</button>
+        <span class="question-index-part-summary"><strong>${title}</strong><span>${tr(`Đã làm ${group.completed}/${group.indices.length} câu`, `${group.completed}/${group.indices.length} answered`)}</span></span>
+        <span class="quiz-part-progress-track" role="progressbar" aria-label="${tr("Tiến độ", "Progress")} ${title}: ${group.completed}/${group.indices.length} ${questionUnit(group.indices.length)}"
           aria-valuemin="0" aria-valuemax="${group.indices.length}" aria-valuenow="${group.completed}">
           <span class="quiz-part-progress-value" style="width:${group.completed / group.indices.length * 100}%"></span>
         </span>
@@ -833,19 +888,19 @@ function openQuestionIndex(settingsDialog) {
         <div class="question-grid">
           ${group.indices.map((index, partQuestionIndex) => {
             const status = isCorrect(index) ? "correct" : isWrong(index) ? "wrong" : "pending";
-            const statusLabel = status === "correct" ? "đúng" : status === "wrong" ? "sai" : "chưa làm";
+            const statusLabel = status === "correct" ? tr("đúng", "correct") : status === "wrong" ? tr("sai", "incorrect") : tr("chưa làm", "unanswered");
             const questionNumber = partQuestionIndex + 1;
-            return `<button class="question-chip ${status} ${index === state.questionIndex ? "current" : ""}" type="button" data-index-question="${index}" aria-label="Câu ${questionNumber}, ${statusLabel}" ${index === state.questionIndex ? 'aria-current="step"' : ""}>${questionNumber}</button>`;
+            return `<button class="question-chip ${status} ${index === state.questionIndex ? "current" : ""}" type="button" data-index-question="${index}" aria-label="${tr("Câu", "Question")} ${questionNumber}, ${statusLabel}" ${index === state.questionIndex ? 'aria-current="step"' : ""}>${questionNumber}</button>`;
           }).join("")}
         </div>
       </section>`;
   }).join("");
   dialog.innerHTML = `
     <div class="settings-dialog-header">
-      <h2>Mục lục câu hỏi</h2>
-      <button class="icon-button" type="button" data-close-index aria-label="Đóng mục lục">×</button>
+      <h2>${tr("Mục lục câu hỏi", "Question index")}</h2>
+      <button class="icon-button" type="button" data-close-index aria-label="${tr("Đóng mục lục", "Close index")}">×</button>
     </div>
-    <div class="question-index-summary">Đã làm ${completedCount()}/${questions.length} câu · ✓ ${correctCount()} đúng · × ${wrongCount()} sai</div>
+    <div class="question-index-summary">${tr(`Đã làm ${completedCount()}/${questions.length} câu · ✓ ${correctCount()} đúng · × ${wrongCount()} sai`, `${completedCount()}/${questions.length} answered · ✓ ${correctCount()} correct · × ${wrongCount()} incorrect`)}</div>
     <div class="question-index-content">
       ${hasParts ? `<div class="question-index-part-list" data-part-list>${partCards}</div>` : ""}
       ${sections}
@@ -932,7 +987,7 @@ function startAutoAdvance() {
       state.timer = null;
       const next = findAllowed(state.questionIndex, 1);
       if (next >= 0) goTo(next);
-      else label.textContent = "Đã hết câu — hãy nộp bài";
+      else label.textContent = tr("Đã hết câu — hãy nộp bài", "End of quiz — submit when ready");
       return;
     }
     state.timer = setTimeout(tick, 100);
@@ -947,7 +1002,7 @@ function cancelTimer() {
 
 function submitQuiz() {
   const unanswered = state.session.answers.filter((answer) => answer === null).length;
-  if (unanswered && !window.confirm(`Bạn còn ${unanswered} câu chưa làm. Vẫn nộp bài?`)) return;
+  if (unanswered && !window.confirm(tr(`Bạn còn ${unanswered} câu chưa làm. Vẫn nộp bài?`, `You have ${unanswered} unanswered questions. Submit anyway?`))) return;
   state.session.endedAt = Date.now();
   renderResult();
 }
@@ -968,8 +1023,8 @@ function renderResult() {
   cancelTimer();
   state.screen = "result";
   submitButton.hidden = true;
-  settingsButton.hidden = true;
-  installButton.hidden = true;
+  settingsButton.hidden = false;
+  updateChromeLanguage();
   const session = state.session;
   const count = session.questions.length;
   const correct = correctCount();
@@ -977,31 +1032,31 @@ function renderResult() {
   const skipped = count - correct - wrong;
   const percent = count ? correct / count * 100 : 0;
   const elapsed = Math.floor(((session.endedAt || Date.now()) - session.startedAt) / 1000);
-  const verdict = percent >= 90 ? "Xuất sắc" : percent >= 70 ? "Rất tốt" : percent >= 50 ? "Đạt — cố gắng thêm nhé" : "Cần ôn lại";
+  const verdict = percent >= 90 ? tr("Xuất sắc", "Excellent") : percent >= 70 ? tr("Rất tốt", "Very good") : percent >= 50 ? tr("Đạt — cố gắng thêm nhé", "Passed — keep practicing") : tr("Cần ôn lại", "Needs more practice");
   const missed = missedCount();
   const minutes = String(Math.floor(elapsed / 60)).padStart(2, "0");
   const seconds = String(elapsed % 60).padStart(2, "0");
   const firstTry = session.firstTryCorrect.filter(Boolean).length;
   app.innerHTML = `
     <section class="card result-card">
-      <p class="eyebrow">Kết quả bài làm</p>
+      <p class="eyebrow">${tr("Kết quả bài làm", "Quiz results")}</p>
       <div class="result-score">${count ? (correct / count * 10).toFixed(2) : "0"}</div>
-      <p class="result-subtitle">điểm / 10 · ${correct}/${count} câu đúng · ${Math.round(percent)}%</p>
+      <p class="result-subtitle">${tr(`điểm / 10 · ${correct}/${count} câu đúng · ${Math.round(percent)}%`, `score / 10 · ${correct}/${count} correct · ${Math.round(percent)}%`)}</p>
       <p class="result-verdict">${verdict}</p>
       <div class="result-progress"><span style="width:${percent}%"></span></div>
       <div class="result-stats">
-        <div class="stat"><strong style="color:#15803d">${correct}</strong><span>Đúng</span></div>
-        <div class="stat"><strong style="color:#dc2626">${wrong}</strong><span>Sai</span></div>
-        <div class="stat"><strong style="color:#b45309">${skipped}</strong><span>Bỏ trống</span></div>
-        <div class="stat"><strong style="color:#2563eb">${firstTry}</strong><span>Đúng ngay lần 1</span></div>
-        <div class="stat"><strong>${session.redoCount}</strong><span>Lần làm lại</span></div>
-        <div class="stat"><strong>${minutes}:${seconds}</strong><span>Thời gian</span></div>
+        <div class="stat"><strong style="color:#15803d">${correct}</strong><span>${tr("Đúng", "Correct")}</span></div>
+        <div class="stat"><strong style="color:#dc2626">${wrong}</strong><span>${tr("Sai", "Incorrect")}</span></div>
+        <div class="stat"><strong style="color:#b45309">${skipped}</strong><span>${tr("Bỏ trống", "Unanswered")}</span></div>
+        <div class="stat"><strong style="color:#2563eb">${firstTry}</strong><span>${tr("Đúng ngay lần 1", "Correct on first try")}</span></div>
+        <div class="stat"><strong>${session.redoCount}</strong><span>${tr("Lần làm lại", "Retries")}</span></div>
+        <div class="stat"><strong>${minutes}:${seconds}</strong><span>${tr("Thời gian", "Time")}</span></div>
       </div>
       <div class="result-actions">
-        <button class="button button-primary" id="review-quiz" type="button">Xem lại bài làm</button>
-        <button class="button button-warning" id="retry-missed" type="button" ${missed ? "" : "disabled"}>Làm lại câu sai (${wrong})</button>
-        <button class="button button-outline" id="retry-all" type="button">Làm lại toàn bộ</button>
-        <button class="button button-outline" id="result-home" type="button">Về trang chủ</button>
+        <button class="button button-primary" id="review-quiz" type="button">${tr("Xem lại bài làm", "Review answers")}</button>
+        <button class="button button-warning" id="retry-missed" type="button" ${missed ? "" : "disabled"}>${tr("Làm lại câu sai", "Retry missed")} (${wrong})</button>
+        <button class="button button-outline" id="retry-all" type="button">${tr("Làm lại toàn bộ", "Retry all")}</button>
+        <button class="button button-outline" id="result-home" type="button">${tr("Về trang chủ", "Home")}</button>
       </div>
     </section>`;
   document.querySelector("#review-quiz").addEventListener("click", () => {
@@ -1038,51 +1093,20 @@ document.addEventListener("keydown", (event) => {
   } else if (!state.review && key === "R") retryMissed();
 });
 
-window.addEventListener("beforeinstallprompt", (event) => {
-  event.preventDefault();
-  state.installPrompt = event;
-  if (state.screen === "home") installButton.hidden = false;
-});
-
-const isAppleMobile = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
-  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-if (isAppleMobile) {
-  installButton.hidden = false;
-}
-
-installButton.addEventListener("click", async () => {
-  if (state.installPrompt) {
-    state.installPrompt.prompt();
-    await state.installPrompt.userChoice;
-    state.installPrompt = null;
-    installButton.hidden = true;
-  } else if (isAppleMobile && typeof navigator.share === "function") {
-    try {
-      await navigator.share({ title: document.title, url: location.href });
-    } catch (error) {
-      if (!error || error.name !== "AbortError") {
-        notify("Không mở được bảng Chia sẻ. Trong Safari, chọn Chia sẻ → Thêm vào màn hình chính.");
-      }
-    }
-  } else {
-    notify("Mở menu Chia sẻ của trình duyệt rồi chọn “Thêm vào màn hình chính”.");
-  }
-});
-
-settingsButton.addEventListener("click", openQuizSettings);
+settingsButton.addEventListener("click", openSettings);
 submitButton.addEventListener("click", submitQuiz);
 
 document.querySelector(".brand").addEventListener("click", (event) => {
   if (state.screen === "home") return;
   event.preventDefault();
-  if (window.confirm("Bạn có muốn quay về trang chủ không? Tiến độ bài làm hiện tại sẽ bị mất.")) {
+  if (window.confirm(tr("Bạn có muốn quay về trang chủ không? Tiến độ bài làm hiện tại sẽ bị mất.", "Return to the home page? Your current quiz progress will be lost."))) {
     renderHome();
   }
 });
 
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(() => {
-    notify("Chế độ ngoại tuyến chưa bật được. Hãy mở ứng dụng qua HTTPS hoặc localhost.");
+    notify(tr("Chế độ ngoại tuyến chưa bật được. Hãy mở ứng dụng qua HTTPS hoặc localhost.", "Offline mode could not be enabled. Open the app over HTTPS or localhost."));
   }));
 }
 

@@ -238,7 +238,6 @@ body[data-theme="dark"] .image-dialog img { background: var(--surface); }
   .quiz-controls #retry-question { line-height: 1.15; white-space: normal; }
   .result-card { margin: 3px auto; }
   .result-stats { grid-template-columns: repeat(2, 1fr); }
-  .install-button { min-height: 38px; padding: 0 12px; font-size: 12px; }
   .question-index-content { max-height: calc(88dvh - 116px); padding: 12px; }
   .question-grid { grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 7px; }
 }
