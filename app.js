@@ -16,10 +16,11 @@ const toast = document.querySelector("#toast");
 const savedTheme = localStorage.getItem("quizonthi-theme") === "dark" ? "dark" : "light";
 const savedLanguage = localStorage.getItem("quizonthi-language") === "en" ? "en" : "vi";
 const savedSoundEnabled = localStorage.getItem("quizonthi-sound") !== "false";
-const correctAnswerAudio = new Audio("./sound.mp3");
+const correctAnswerAudio = new Audio("./sound.wav");
 correctAnswerAudio.preload = "auto";
 correctAnswerAudio.playbackRate = 1;
 correctAnswerAudio.volume = 0.65;
+correctAnswerAudio.load();
 document.body.dataset.theme = savedTheme;
 document.querySelector('meta[name="theme-color"]').content = savedTheme === "dark" ? "#0b1220" : "#eff6ff";
 const state = {
