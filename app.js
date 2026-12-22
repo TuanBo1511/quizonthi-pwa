@@ -85,24 +85,23 @@ function playAnswerSound(isCorrect) {
   if (!AudioContextClass) return;
   if (!answerAudioContext) answerAudioContext = new AudioContextClass();
   const context = answerAudioContext;
-  const notes = isCorrect ? [{ frequency: 880, delay: 0 }, { frequency: 1174, delay: 0.14 }] : [{ frequency: 220, delay: 0 }];
+  const note = isCorrect
+    ? { frequency: 1046.5, duration: 0.38, partials: [[1, 0.052], [2, 0.012], [3, 0.003]] }
+    : { frequency: 220, duration: 0.2, partials: [[1, 0.065], [2.4, 0.018]] };
   const play = () => {
     const now = context.currentTime;
-    for (const note of notes) {
-      const start = now + note.delay;
-      for (const [frequency, volume] of [[note.frequency, 0.065], [note.frequency * 2.4, 0.018]]) {
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
-        oscillator.type = "sine";
-        oscillator.frequency.setValueAtTime(frequency, start);
-        gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.exponentialRampToValueAtTime(volume, start + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.2);
-        oscillator.connect(gain);
-        gain.connect(context.destination);
-        oscillator.start(start);
-        oscillator.stop(start + 0.21);
-      }
+    for (const [ratio, volume] of note.partials) {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(note.frequency * ratio, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + note.duration);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(now);
+      oscillator.stop(now + note.duration + 0.01);
     }
   };
   if (context.state === "suspended") {
