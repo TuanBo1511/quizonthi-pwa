@@ -90,7 +90,7 @@ function renderHome() {
           </div>
         </div>
         <button class="button button-primary button-block" id="start-quiz" type="button" ${total ? "" : "disabled"}>Bắt đầu làm bài <span aria-hidden="true">→</span></button>
-        <p class="settings-note">Mẹo: trong lúc làm bài, dùng phím A–H hoặc 1–8 để chọn đáp án; ← và → để đổi câu.</p>
+        <p class="settings-note">dokhactuan1511@gmail.com</p>
       </section>
     </div>`;
 
