@@ -791,7 +791,9 @@ window.addEventListener("beforeinstallprompt", (event) => {
   installButton.hidden = false;
 });
 
-if (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+const isAppleMobile = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+if (isAppleMobile) {
   installButton.hidden = false;
 }
 
@@ -801,8 +803,16 @@ installButton.addEventListener("click", async () => {
     await state.installPrompt.userChoice;
     state.installPrompt = null;
     installButton.hidden = true;
+  } else if (isAppleMobile && typeof navigator.share === "function") {
+    try {
+      await navigator.share({ title: document.title, url: location.href });
+    } catch (error) {
+      if (!error || error.name !== "AbortError") {
+        notify("Không mở được bảng Chia sẻ. Trong Safari, chọn Chia sẻ → Thêm vào màn hình chính.");
+      }
+    }
   } else {
-    notify("Trên iPhone: mở Chia sẻ trong Safari rồi chọn “Thêm vào màn hình chính”.");
+    notify("Mở menu Chia sẻ của trình duyệt rồi chọn “Thêm vào màn hình chính”.");
   }
 });
 
