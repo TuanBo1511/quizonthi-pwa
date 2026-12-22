@@ -794,7 +794,15 @@ function openSettings() {
       <button class="icon-button" type="button" data-close-settings aria-label="${tr("Đóng cài đặt", "Close settings")}">×</button>
     </div>
     <div class="settings-dialog-body">
-      <label class="check-row"><input id="sound-enabled" type="checkbox" ${state.settings.soundEnabled ? "checked" : ""}> ${tr("Âm thanh đáp án", "Answer sounds")}</label>
+      <div class="setting-switch-row">
+        <span class="field-label">${tr("Âm thanh đáp án", "Answer sound")}</span>
+        <label class="setting-switch">
+          <span class="setting-switch-status">${state.settings.soundEnabled ? tr("Bật", "On") : tr("Tắt", "Off")}</span>
+          <input id="sound-enabled" class="setting-switch-input" type="checkbox" role="switch"
+            aria-label="${tr("Âm thanh đáp án", "Answer sound")}" ${state.settings.soundEnabled ? "checked" : ""}>
+          <span class="setting-switch-track" aria-hidden="true"><span class="setting-switch-thumb"></span></span>
+        </label>
+      </div>
       <div>
         <label class="field-label" for="quiz-theme">${tr("Giao diện", "Theme")}</label>
         <select id="quiz-theme" class="select">
@@ -836,6 +844,9 @@ function openSettings() {
   dialog.querySelector("#sound-enabled").addEventListener("change", (event) => {
     state.settings.soundEnabled = event.currentTarget.checked;
     localStorage.setItem("quizonthi-sound", String(state.settings.soundEnabled));
+    dialog.querySelector(".setting-switch-status").textContent = state.settings.soundEnabled
+      ? tr("Bật", "On")
+      : tr("Tắt", "Off");
   });
   dialog.querySelector("#quiz-theme").addEventListener("change", (event) => {
     const theme = event.currentTarget.value === "dark" ? "dark" : "light";

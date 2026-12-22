@@ -163,6 +163,16 @@ h2 { letter-spacing: -.025em; }
 .settings-dialog-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid var(--line); }
 .settings-dialog-header h2 { margin: 0; font-size: 19px; }
 .settings-dialog-body { display: grid; gap: 20px; padding: 20px 18px 22px; }
+.setting-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.setting-switch-row .field-label { margin: 0; }
+.setting-switch { position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
+.setting-switch-status { min-width: 28px; color: var(--ink); font-size: 13px; font-weight: 600; text-align: right; }
+.setting-switch-input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; clip-path: inset(50%); }
+.setting-switch-track { width: 42px; height: 24px; flex: none; display: flex; align-items: center; padding: 2px; background: #64748b; border: 1px solid #94a3b8; border-radius: 999px; transition: background .18s, border-color .18s; }
+.setting-switch-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .28); transition: transform .18s; }
+.setting-switch-input:checked + .setting-switch-track { background: var(--blue); border-color: var(--blue); }
+.setting-switch-input:checked + .setting-switch-track .setting-switch-thumb { transform: translateX(18px); }
+.setting-switch-input:focus-visible + .setting-switch-track { outline: 2px solid var(--blue); outline-offset: 2px; }
 
 body[data-theme="dark"] {
   color-scheme: dark;
