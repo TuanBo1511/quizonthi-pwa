@@ -589,6 +589,10 @@ function renderQuiz() {
   const index = Math.max(0, Math.min(state.questionIndex, n - 1));
   state.questionIndex = index;
   const question = session.questions[index];
+  const displayedQuestions = question.partNumber
+    ? session.questions.filter((item) => item.partNumber === question.partNumber)
+    : session.questions;
+  const displayedQuestionNumber = displayedQuestions.indexOf(question) + 1;
   const answer = session.answers[index];
   const reveal = answer !== null || state.review;
   const options = question.options.map((option, optionIndex) => {
@@ -655,7 +659,7 @@ function renderQuiz() {
     <div class="quiz-layout">
       <section class="quiz-main">
         <div class="quiz-header">
-          <h1 class="question-number">Câu ${index + 1} / ${n}</h1>
+          <h1 class="question-number">Câu ${displayedQuestionNumber} / ${displayedQuestions.length}</h1>
           <span class="badge">${state.review ? "Xem lại bài làm" : escapeText(session.title)}</span>
           <span class="timer" id="timer-label"></span>
           ${state.review ? `<div class="review-tools"><button class="button ${state.reviewFilter === "all" ? "button-soft" : "button-outline"}" id="filter-all" type="button">Tất cả</button><button class="button ${state.reviewFilter === "missed" ? "button-soft" : "button-outline"}" id="filter-missed" type="button">Sai / bỏ trống</button></div>` : ""}
@@ -781,10 +785,11 @@ function openQuestionIndex(settingsDialog) {
           </span>
         </button>` : ""}
       <div class="question-grid">
-        ${group.indices.map((index) => {
+        ${group.indices.map((index, partQuestionIndex) => {
           const status = isCorrect(index) ? "correct" : isWrong(index) ? "wrong" : "pending";
           const statusLabel = status === "correct" ? "đúng" : status === "wrong" ? "sai" : "chưa làm";
-          return `<button class="question-chip ${status} ${index === state.questionIndex ? "current" : ""}" type="button" data-index-question="${index}" aria-label="Câu ${index + 1}, ${statusLabel}" ${index === state.questionIndex ? 'aria-current="step"' : ""}>${index + 1}</button>`;
+          const questionNumber = partQuestionIndex + 1;
+          return `<button class="question-chip ${status} ${index === state.questionIndex ? "current" : ""}" type="button" data-index-question="${index}" aria-label="Câu ${questionNumber}, ${statusLabel}" ${index === state.questionIndex ? 'aria-current="step"' : ""}>${questionNumber}</button>`;
         }).join("")}
       </div>
     </section>`).join("");
