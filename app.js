@@ -11,6 +11,7 @@ const QUESTION_NUMBER_RE = /^\s*(\d{1,4})\s*[\.\)]\s+(.+)$/;
 const app = document.querySelector("#app");
 const fileInput = document.querySelector("#file-input");
 const installButton = document.querySelector("#install-button");
+const submitButton = document.querySelector("#quiz-submit-button");
 const settingsButton = document.querySelector("#quiz-settings-button");
 const toast = document.querySelector("#toast");
 const savedTheme = localStorage.getItem("quizonthi-theme") === "dark" ? "dark" : "light";
@@ -103,6 +104,7 @@ function getQuestionPool() {
 
 function renderHome() {
   state.screen = "home";
+  submitButton.hidden = true;
   settingsButton.hidden = true;
   installButton.hidden = !state.installPrompt && !isAppleMobile;
   cancelTimer();
@@ -128,8 +130,6 @@ function renderHome() {
         <div class="upload-zone">
           <div class="upload-icon" aria-hidden="true">↥</div>
           <button class="button button-primary" id="choose-files" type="button">Chọn file Word</button>
-          <p>Hỗ trợ .docx · Đề được xử lý trên thiết bị, không tải lên máy chủ</p>
-          <p class="subtle">Tự sửa lỗi chính tả có gợi ý duy nhất; file Word gốc không thay đổi.</p>
         </div>
         <div class="file-list">${fileRows || '<p class="file-empty">Chưa có file nào được chọn.</p>'}</div>
         <div class="total-count"><span>Tổng số câu hợp lệ</span><strong>${total} câu</strong></div>
@@ -581,6 +581,7 @@ function missedCount() {
 
 function renderQuiz() {
   state.screen = "quiz";
+  submitButton.hidden = state.review;
   settingsButton.hidden = false;
   installButton.hidden = true;
   cancelTimer();
@@ -662,16 +663,6 @@ function renderQuiz() {
           <span class="timer" id="timer-label"></span>
           ${state.review ? `<div class="review-tools"><button class="button ${state.reviewFilter === "all" ? "button-soft" : "button-outline"}" id="filter-all" type="button">Tất cả</button><button class="button ${state.reviewFilter === "missed" ? "button-soft" : "button-outline"}" id="filter-missed" type="button">Sai / bỏ trống</button></div>` : ""}
         </div>
-        <div class="card quiz-status">
-          <div class="quiz-status-info">
-            <div class="quiz-status-summary"><span>Đã làm ${completedCount()}/${n} câu</span><span>✓ ${correctCount()} đúng &nbsp; × ${wrong} sai</span></div>
-            <div class="progress-track"><div class="progress-value" style="width:${n ? completedCount() / n * 100 : 0}%"></div></div>
-          </div>
-          <div class="quiz-status-actions">
-            ${state.review ? '<button class="button button-outline" id="back-result" type="button">← Về kết quả</button>' : '<button class="button button-primary" id="submit-quiz" type="button">Nộp bài</button>'}
-            <button class="button button-outline" id="home-button" type="button">Về trang chủ</button>
-          </div>
-        </div>
         <div class="quiz-scroll">
           <article class="card question-card">
             <div class="question-accent"></div>
@@ -698,14 +689,11 @@ function renderQuiz() {
   app.querySelectorAll("[data-part-start]").forEach((button) => {
     button.addEventListener("click", () => goTo(Number(button.dataset.partStart)));
   });
-  app.querySelector("#home-button").addEventListener("click", quitToHome);
   if (state.review) {
-    app.querySelector("#back-result").addEventListener("click", renderResult);
     app.querySelector("#controls-result").addEventListener("click", renderResult);
     app.querySelector("#filter-all").addEventListener("click", () => setReviewFilter("all"));
     app.querySelector("#filter-missed").addEventListener("click", () => setReviewFilter("missed"));
   } else {
-    app.querySelector("#submit-quiz").addEventListener("click", submitQuiz);
     app.querySelector("#retry-question").addEventListener("click", retryMissed);
   }
   app.querySelectorAll("[data-zoom]").forEach((image) => image.addEventListener("click", () => {
@@ -890,10 +878,6 @@ function submitQuiz() {
   renderResult();
 }
 
-function quitToHome() {
-  if (state.review || window.confirm("Thoát bài làm hiện tại? Kết quả sẽ không được lưu.")) renderHome();
-}
-
 function retryMissed() {
   const missed = state.session.questions.filter((question, index) => state.session.answers[index] === null || state.session.answers[index] !== question.correct);
   if (!missed.length) return;
@@ -909,6 +893,7 @@ function retryMissed() {
 function renderResult() {
   cancelTimer();
   state.screen = "result";
+  submitButton.hidden = true;
   settingsButton.hidden = true;
   installButton.hidden = true;
   const session = state.session;
@@ -1011,6 +996,7 @@ installButton.addEventListener("click", async () => {
 });
 
 settingsButton.addEventListener("click", openQuizSettings);
+submitButton.addEventListener("click", submitQuiz);
 
 document.querySelector(".brand").addEventListener("click", (event) => {
   if (state.screen === "home") return;
