@@ -636,15 +636,22 @@ function renderQuiz() {
   const parts = new Map();
   session.questions.forEach((item, questionIndex) => {
     if (!item.partNumber) return;
-    const part = parts.get(item.partNumber) || { partNumber: item.partNumber, count: 0, firstIndex: questionIndex };
+    const part = parts.get(item.partNumber) || { partNumber: item.partNumber, count: 0, completed: 0, firstIndex: questionIndex };
     part.count += 1;
+    if (session.answers[questionIndex] !== null) part.completed += 1;
     parts.set(item.partNumber, part);
   });
   const partButtons = [...parts.values()].sort((left, right) => left.partNumber - right.partNumber).map((part) => `
-    <button class="button ${question.partNumber === part.partNumber ? "button-soft" : "button-outline"} quiz-part-button"
-      type="button" data-part-start="${part.firstIndex}" aria-pressed="${question.partNumber === part.partNumber}">
-      Phần ${part.partNumber} (${part.count} câu)
-    </button>`).join("");
+    <div class="quiz-part-item">
+      <button class="button ${question.partNumber === part.partNumber ? "button-soft" : "button-outline"} quiz-part-button"
+        type="button" data-part-start="${part.firstIndex}" aria-pressed="${question.partNumber === part.partNumber}">
+        Phần ${part.partNumber} (${part.count} câu)
+      </button>
+      <div class="quiz-part-progress-track" role="progressbar" aria-label="Tiến độ Phần ${part.partNumber}: ${part.completed}/${part.count} câu"
+        aria-valuemin="0" aria-valuemax="${part.count}" aria-valuenow="${part.completed}">
+        <div class="quiz-part-progress-value" style="width:${part.completed / part.count * 100}%"></div>
+      </div>
+    </div>`).join("");
 
   app.innerHTML = `
     <div class="quiz-layout">
