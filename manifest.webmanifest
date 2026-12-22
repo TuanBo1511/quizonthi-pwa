@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Quizonthi — Luyện tập trắc nghiệm",
-  "short_name": "Quizonthi",
+  "name": "Cat Quiz — Luyện tập trắc nghiệm",
+  "short_name": "Cat Quiz",
   "description": "Luyện tập câu hỏi trắc nghiệm từ file Word.",
   "lang": "vi",
   "start_url": "./",

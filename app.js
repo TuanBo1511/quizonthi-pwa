@@ -773,33 +773,53 @@ function openQuestionIndex(settingsDialog) {
     if (state.session.answers[index] !== null) group.completed += 1;
   });
   groups.sort((left, right) => left.partNumber - right.partNumber);
-  const sections = groups.map((group) => `
-    <section class="question-index-section">
-      ${group.partNumber ? `
-        <button class="question-index-part-button" type="button" data-index-question="${group.indices[0]}"
-          aria-label="Đi đến Phần ${group.partNumber}, đã làm ${group.completed}/${group.indices.length} câu">
-          <span class="question-index-part-summary"><strong>Phần ${group.partNumber}</strong><span>Đã làm ${group.completed}/${group.indices.length} câu</span></span>
-          <span class="quiz-part-progress-track" role="progressbar" aria-label="Tiến độ Phần ${group.partNumber}: ${group.completed}/${group.indices.length} câu"
-            aria-valuemin="0" aria-valuemax="${group.indices.length}" aria-valuenow="${group.completed}">
-            <span class="quiz-part-progress-value" style="width:${group.completed / group.indices.length * 100}%"></span>
-          </span>
-        </button>` : ""}
-      <div class="question-grid">
-        ${group.indices.map((index, partQuestionIndex) => {
-          const status = isCorrect(index) ? "correct" : isWrong(index) ? "wrong" : "pending";
-          const statusLabel = status === "correct" ? "đúng" : status === "wrong" ? "sai" : "chưa làm";
-          const questionNumber = partQuestionIndex + 1;
-          return `<button class="question-chip ${status} ${index === state.questionIndex ? "current" : ""}" type="button" data-index-question="${index}" aria-label="Câu ${questionNumber}, ${statusLabel}" ${index === state.questionIndex ? 'aria-current="step"' : ""}>${questionNumber}</button>`;
-        }).join("")}
-      </div>
-    </section>`).join("");
+  const hasParts = groups.filter((group) => group.partNumber > 0).length > 1;
+  const partCards = groups.map((group) => {
+    const title = group.partNumber ? `Phần ${group.partNumber}` : "Câu hỏi khác";
+    return `
+      <button class="question-index-part-button" type="button" data-open-part="${group.partNumber}"
+        aria-label="${title}, đã làm ${group.completed}/${group.indices.length} câu">
+        <span class="question-index-part-summary"><strong>${title}</strong><span>Đã làm ${group.completed}/${group.indices.length} câu</span></span>
+        <span class="quiz-part-progress-track" role="progressbar" aria-label="Tiến độ ${title}: ${group.completed}/${group.indices.length} câu"
+          aria-valuemin="0" aria-valuemax="${group.indices.length}" aria-valuenow="${group.completed}">
+          <span class="quiz-part-progress-value" style="width:${group.completed / group.indices.length * 100}%"></span>
+        </span>
+      </button>`;
+  }).join("");
+  const sections = groups.map((group) => {
+    const title = group.partNumber ? `Phần ${group.partNumber}` : "Câu hỏi khác";
+    const partHeading = hasParts ? `
+      <div class="question-index-part-view-heading">
+        <button class="button button-outline question-index-back" type="button" data-show-parts>← Tất cả phần</button>
+        <span class="question-index-part-summary"><strong>${title}</strong><span>Đã làm ${group.completed}/${group.indices.length} câu</span></span>
+        <span class="quiz-part-progress-track" role="progressbar" aria-label="Tiến độ ${title}: ${group.completed}/${group.indices.length} câu"
+          aria-valuemin="0" aria-valuemax="${group.indices.length}" aria-valuenow="${group.completed}">
+          <span class="quiz-part-progress-value" style="width:${group.completed / group.indices.length * 100}%"></span>
+        </span>
+      </div>` : "";
+    return `
+      <section class="question-index-section" data-part-section="${group.partNumber}" ${hasParts ? "hidden" : ""}>
+        ${partHeading}
+        <div class="question-grid">
+          ${group.indices.map((index, partQuestionIndex) => {
+            const status = isCorrect(index) ? "correct" : isWrong(index) ? "wrong" : "pending";
+            const statusLabel = status === "correct" ? "đúng" : status === "wrong" ? "sai" : "chưa làm";
+            const questionNumber = partQuestionIndex + 1;
+            return `<button class="question-chip ${status} ${index === state.questionIndex ? "current" : ""}" type="button" data-index-question="${index}" aria-label="Câu ${questionNumber}, ${statusLabel}" ${index === state.questionIndex ? 'aria-current="step"' : ""}>${questionNumber}</button>`;
+          }).join("")}
+        </div>
+      </section>`;
+  }).join("");
   dialog.innerHTML = `
     <div class="settings-dialog-header">
       <h2>Mục lục câu hỏi</h2>
       <button class="icon-button" type="button" data-close-index aria-label="Đóng mục lục">×</button>
     </div>
     <div class="question-index-summary">Đã làm ${completedCount()}/${questions.length} câu · ✓ ${correctCount()} đúng · × ${wrongCount()} sai</div>
-    <div class="question-index-content">${sections}</div>`;
+    <div class="question-index-content">
+      ${hasParts ? `<div class="question-index-part-list" data-part-list>${partCards}</div>` : ""}
+      ${sections}
+    </div>`;
   document.body.append(dialog);
   dialog.showModal();
   dialog.querySelector("[data-close-index]").addEventListener("click", () => dialog.close());
@@ -807,6 +827,23 @@ function openQuestionIndex(settingsDialog) {
     if (event.target === dialog) dialog.close();
   });
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  if (hasParts) {
+    const partList = dialog.querySelector("[data-part-list]");
+    dialog.querySelectorAll("[data-open-part]").forEach((button) => {
+      button.addEventListener("click", () => {
+        partList.hidden = true;
+        dialog.querySelector(`[data-part-section="${button.dataset.openPart}"]`).hidden = false;
+        dialog.querySelector(".question-index-content").scrollTop = 0;
+      });
+    });
+    dialog.querySelectorAll("[data-show-parts]").forEach((button) => {
+      button.addEventListener("click", () => {
+        dialog.querySelectorAll("[data-part-section]").forEach((section) => { section.hidden = true; });
+        partList.hidden = false;
+        dialog.querySelector(".question-index-content").scrollTop = 0;
+      });
+    });
+  }
   dialog.querySelectorAll("[data-index-question]").forEach((button) => {
     button.addEventListener("click", () => {
       const index = Number(button.dataset.indexQuestion);
@@ -868,7 +905,6 @@ function startAutoAdvance() {
       else label.textContent = "Đã hết câu — hãy nộp bài";
       return;
     }
-    if (label && label.isConnected) label.textContent = `Tự chuyển sau ${Math.ceil(remaining)} giây`;
     state.timer = setTimeout(tick, 100);
   };
   tick();

@@ -1,6 +1,6 @@
-# Quizonthi
+# Cat Quiz
 
-Quizonthi is a browser-based quiz app that reads `.docx` files locally and can be installed as a Progressive Web App (PWA). It does not upload documents or answers to a server. Offline spelling correction fixes a small set of common typos and words with exactly one close dictionary match; ambiguous and unknown words are left unchanged.
+Cat Quiz is a browser-based quiz app that reads `.docx` files locally and can be installed as a Progressive Web App (PWA). It does not upload documents or answers to a server. Offline spelling correction fixes a small set of common typos and words with exactly one close dictionary match; ambiguous and unknown words are left unchanged.
 
 ## Run locally
 
@@ -23,6 +23,6 @@ Host these files at an HTTPS address, open that address in Safari on the iPhone,
 - Correct answers declared with `Đáp án: A` / `Answer: A`, or marked with `*`, bold, underline, or highlight
 - Optional `Giải thích:` text, images in question/answer/explanation paragraphs, and paragraphs inside tables
 
-The app supports shuffling, adjustable 0–5 second auto-advance after answering a question (manual navigation does not start the timer), light/dark appearance, keyboard navigation, short correct/incorrect answer tones, review, scoring, and retrying missed or unanswered questions. During a quiz, use **Nộp bài** at the top right beside **Cài đặt**; settings can change the auto-advance delay or appearance, or open the question index. The previous/next controls stay fixed at the bottom of the screen, with wider touch targets. For quizzes loaded from multiple files, question numbering restarts at 1 in each part, the bottom bar shows progress only for the current part, and the question index shows every part's answered/total count and lets you jump to a part or question. Image conversion from unsupported Word formats may not be available in the browser.
+The app supports shuffling, adjustable 0–5 second auto-advance after answering a question (manual navigation does not start the timer), light/dark appearance, keyboard navigation, short correct/incorrect answer tones, review, scoring, and retrying missed or unanswered questions. During a quiz, use **Nộp bài** at the top right beside **Cài đặt**; settings can change the auto-advance delay or appearance, or open the question index. The previous/next controls stay fixed at the bottom of the screen, with wider touch targets. For quizzes loaded from multiple files, question numbering restarts at 1 in each part, the bottom bar shows progress only for the current part, and the question index first lists parts with their answered/total counts, then opens that part's numbered question grid. Image conversion from unsupported Word formats may not be available in the browser.
 
 The Vietnamese word list is from [Street Side Software's cspell-dicts](https://github.com/streetsidesoftware/cspell-dicts/tree/main/dictionaries/vi_VN), licensed under the MIT License; its license is included at `spellcheck/LICENSE`. Spelling corrections are best-effort and do not modify the original Word file.
