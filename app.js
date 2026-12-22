@@ -547,6 +547,10 @@ function wrongCount() {
   return state.session.answers.reduce((sum, answer, index) => sum + (answer !== null && answer !== state.session.questions[index].correct ? 1 : 0), 0);
 }
 
+function missedCount() {
+  return state.session.answers.filter((answer, index) => answer === null || answer !== state.session.questions[index].correct).length;
+}
+
 function renderQuiz() {
   state.screen = "quiz";
   settingsButton.hidden = false;
@@ -605,7 +609,7 @@ function renderQuiz() {
   ).join("");
   const previous = findAllowed(index, -1);
   const next = findAllowed(index, 1);
-  const canRetry = session.answers.some((value, i) => value === null || value !== session.questions[i].correct);
+  const missed = missedCount();
 
   app.innerHTML = `
     <div class="quiz-layout">
@@ -640,7 +644,7 @@ function renderQuiz() {
         </div>
         <div class="quiz-controls">
           <button class="button button-outline" id="previous-question" type="button" ${previous < 0 ? "disabled" : ""}>← Trước</button>
-          ${state.review ? '<button class="button button-outline" id="controls-result" type="button">Kết quả</button>' : `<button class="button button-warning" id="retry-question" type="button" ${canRetry ? "" : "disabled"}>Làm lại câu sai</button>`}
+          ${state.review ? '<button class="button button-outline" id="controls-result" type="button">Kết quả</button>' : `<button class="button button-warning" id="retry-question" type="button" ${missed ? "" : "disabled"}>Làm lại câu sai (${missed})</button>`}
           <button class="button button-primary" id="next-question" type="button" ${next < 0 ? "disabled" : ""}>Sau →</button>
         </div>
       </section>
@@ -828,7 +832,7 @@ function renderResult() {
   const percent = count ? correct / count * 100 : 0;
   const elapsed = Math.floor(((session.endedAt || Date.now()) - session.startedAt) / 1000);
   const verdict = percent >= 90 ? "Xuất sắc" : percent >= 70 ? "Rất tốt" : percent >= 50 ? "Đạt — cố gắng thêm nhé" : "Cần ôn lại";
-  const missed = session.answers.filter((answer, index) => answer === null || answer !== session.questions[index].correct).length;
+  const missed = missedCount();
   const minutes = String(Math.floor(elapsed / 60)).padStart(2, "0");
   const seconds = String(elapsed % 60).padStart(2, "0");
   const firstTry = session.firstTryCorrect.filter(Boolean).length;
