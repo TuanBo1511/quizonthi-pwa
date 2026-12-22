@@ -84,7 +84,7 @@ h2 { letter-spacing: -.025em; }
 .settings-note { margin: 17px 0 0; color: #94a3b8; font-size: 11px; line-height: 1.5; }
 .warning-callout { padding: 12px 14px; color: #92400e; background: var(--amber-bg); border-radius: 12px; font-size: 13px; line-height: 1.5; }
 
-.quiz-layout { max-width: 1080px; min-height: min(760px, calc(100dvh - 150px)); margin: 0 auto; padding-bottom: 150px; }
+.quiz-layout { max-width: 1080px; min-height: min(760px, calc(100dvh - 150px)); margin: 0 auto; padding-bottom: 175px; }
 .question-chip { min-width: 0; min-height: 42px; border: 1px solid transparent; border-radius: 9px; color: var(--ink); background: var(--surface-muted); cursor: pointer; font-size: 13px; font-weight: 700; }
 .question-chip.current { outline: 2px solid var(--blue); outline-offset: 1px; }
 .question-chip.correct { color: #166534; background: #dcfce7; }
@@ -131,8 +131,11 @@ h2 { letter-spacing: -.025em; }
 .feedback.pending { color: var(--amber); }
 .explanation { margin: 7px 3px 15px; color: var(--muted); line-height: 1.6; white-space: pre-wrap; }
 .quiz-controls { position: fixed; z-index: 15; bottom: 0; left: 50%; width: min(1080px, 100vw); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--surface-muted); border: 1px solid var(--line); border-radius: 15px 15px 0 0; box-shadow: 0 -7px 22px rgba(30,64,175,.08); transform: translateX(-50%); }
-.quiz-current-part { grid-column: 1 / -1; width: 100%; display: grid; gap: 6px; min-width: 0; padding: 5px 6px; color: var(--ink); background: transparent; border: 0; border-radius: 10px; font: inherit; text-align: left; cursor: pointer; }
-.quiz-current-part:hover { background: var(--pale); }
+.quiz-current-part { grid-column: 1 / -1; width: 100%; display: grid; gap: 6px; min-width: 0; padding: 1px 2px 3px; }
+.quiz-current-part-heading { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 2px 5px; color: var(--ink); background: transparent; border: 0; border-radius: 8px; font: inherit; text-align: left; cursor: pointer; }
+.quiz-current-part-heading:hover { background: var(--pale); }
+.quiz-current-question-strip { display: flex; gap: 7px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; padding: 1px 1px 5px; touch-action: pan-x; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.quiz-current-question-strip .part-question-chip { width: 42px; height: 42px; min-height: 42px; flex: 0 0 42px; display: grid; place-items: center; padding: 0; }
 .quiz-controls .button { min-width: 0; min-height: 50px; padding: 0 11px; font-size: 13px; }
 .quiz-part-progress-track { height: 5px; display: block; overflow: hidden; background: var(--line); border-radius: 999px; }
 .quiz-part-progress-value { height: 100%; background: var(--blue); border-radius: inherit; transition: width .2s ease; }
@@ -204,7 +207,7 @@ body[data-theme="dark"] .question-chip.wrong { color: #fecaca; background: #7f1d
 body[data-theme="dark"] .option:not(:disabled):hover { background: #1e293b; }
 body[data-theme="dark"] .option.dimmed { color: #94a3b8; }
 body[data-theme="dark"] .button-soft { color: #bfdbfe; background: #1e3a5f; }
-body[data-theme="dark"] .quiz-current-part:hover { background: #1e293b; }
+body[data-theme="dark"] .quiz-current-part-heading:hover { background: #1e293b; }
 body[data-theme="dark"] .button-warning { color: #fde68a; background: #713f12; }
 body[data-theme="dark"] .button-danger { background: var(--surface); border-color: #7f1d1d; }
 body[data-theme="dark"] .warnings,
@@ -223,7 +226,7 @@ body[data-theme="dark"] .image-dialog img { background: var(--surface); }
   .home-grid { grid-template-columns: 1fr; }
   .panel { padding: 19px; }
   .upload-zone { padding: 22px 14px; }
-  .quiz-layout { min-height: 0; padding-bottom: calc(175px + env(safe-area-inset-bottom)); }
+  .quiz-layout { min-height: 0; padding-bottom: calc(195px + env(safe-area-inset-bottom)); }
   .quiz-main { min-height: 0; }
   .quiz-header { order: 1; flex-wrap: wrap; padding: 1px 2px 9px; }
   .quiz-scroll { order: 2; overflow: visible; }

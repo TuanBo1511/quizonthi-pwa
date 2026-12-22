@@ -640,21 +640,35 @@ function renderQuiz() {
   const parts = new Map();
   session.questions.forEach((item, questionIndex) => {
     if (!item.partNumber) return;
-    const part = parts.get(item.partNumber) || { partNumber: item.partNumber, count: 0, completed: 0, firstIndex: questionIndex };
+    const part = parts.get(item.partNumber) || { partNumber: item.partNumber, count: 0, completed: 0, questionIndices: [] };
     part.count += 1;
+    part.questionIndices.push(questionIndex);
     if (session.answers[questionIndex] !== null) part.completed += 1;
     parts.set(item.partNumber, part);
   });
   const activePart = question.partNumber ? parts.get(question.partNumber) : null;
+  const activePartQuestionButtons = activePart ? activePart.questionIndices.map((questionIndex, partQuestionIndex) => {
+    const status = isCorrect(questionIndex) ? "correct" : isWrong(questionIndex) ? "wrong" : "pending";
+    const statusLabel = status === "correct" ? "đúng" : status === "wrong" ? "sai" : "chưa làm";
+    const questionNumber = partQuestionIndex + 1;
+    return `<button class="question-chip part-question-chip ${status} ${questionIndex === index ? "current" : ""}" type="button"
+      data-current-part-question="${questionIndex}" aria-label="Câu ${questionNumber}, ${statusLabel}"
+      ${questionIndex === index ? 'aria-current="step"' : ""}>${questionNumber}</button>`;
+  }).join("") : "";
   const activePartProgress = parts.size > 1 && activePart ? `
-    <button class="quiz-current-part" id="current-part-index-button" type="button"
-      aria-label="Mở mục lục câu hỏi, Phần ${activePart.partNumber}: đã làm ${activePart.completed}/${activePart.count} câu">
-      <div class="quiz-current-part-summary"><strong>Phần ${activePart.partNumber}</strong><span>Đã làm ${activePart.completed}/${activePart.count} câu</span></div>
+    <div class="quiz-current-part">
+      <button class="quiz-current-part-heading" id="current-part-index-button" type="button"
+        aria-label="Mở mục lục câu hỏi, Phần ${activePart.partNumber}: đã làm ${activePart.completed}/${activePart.count} câu">
+        <div class="quiz-current-part-summary"><strong>Phần ${activePart.partNumber}</strong><span>Đã làm ${activePart.completed}/${activePart.count} câu</span></div>
+      </button>
+      <div class="quiz-current-question-strip" role="group" aria-label="Câu hỏi trong Phần ${activePart.partNumber}">
+        ${activePartQuestionButtons}
+      </div>
       <div class="quiz-part-progress-track" role="progressbar" aria-label="Tiến độ Phần ${activePart.partNumber}: ${activePart.completed}/${activePart.count} câu"
         aria-valuemin="0" aria-valuemax="${activePart.count}" aria-valuenow="${activePart.completed}">
         <div class="quiz-part-progress-value" style="width:${activePart.completed / activePart.count * 100}%"></div>
       </div>
-    </button>` : "";
+    </div>` : "";
 
   app.innerHTML = `
     <div class="quiz-layout">
@@ -690,6 +704,16 @@ function renderQuiz() {
   app.querySelector("#next-question").addEventListener("click", () => moveQuestion(1));
   const currentPartButton = app.querySelector("#current-part-index-button");
   if (currentPartButton) currentPartButton.addEventListener("click", () => openQuestionIndex());
+  app.querySelectorAll("[data-current-part-question]").forEach((button) => {
+    button.addEventListener("click", () => goTo(Number(button.dataset.currentPartQuestion)));
+  });
+  const activePartQuestion = app.querySelector(".part-question-chip.current");
+  const activePartQuestionStrip = app.querySelector(".quiz-current-question-strip");
+  if (activePartQuestion && activePartQuestionStrip) {
+    const stripBounds = activePartQuestionStrip.getBoundingClientRect();
+    const questionBounds = activePartQuestion.getBoundingClientRect();
+    activePartQuestionStrip.scrollLeft += questionBounds.left + questionBounds.width / 2 - stripBounds.left - stripBounds.width / 2;
+  }
   if (state.review) {
     app.querySelector("#controls-result").addEventListener("click", renderResult);
     app.querySelector("#filter-all").addEventListener("click", () => setReviewFilter("all"));
