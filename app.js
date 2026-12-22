@@ -1,3 +1,5 @@
+import { loadVietnameseSpellchecker } from "./spellcheck.js";
+
 const LETTERS = "ABCDEFGH";
 const MARK = "*✓✔√";
 const NO_SHUFFLE_RE = /(tất cả|cả\s+[a-d]\b|\b[a-d]\s*(và|,|&)\s*[a-d]\b|đáp án trên|các ý trên|above|none of)/i;
@@ -29,6 +31,17 @@ const state = {
   toastTimeout: null
 };
 let answerAudioContext = null;
+let spellcheckerPromise = null;
+
+function getVietnameseSpellchecker() {
+  if (!spellcheckerPromise) {
+    spellcheckerPromise = loadVietnameseSpellchecker().catch((error) => {
+      spellcheckerPromise = null;
+      throw error;
+    });
+  }
+  return spellcheckerPromise;
+}
 
 function escapeText(value) {
   return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
@@ -94,7 +107,7 @@ function renderHome() {
   const fileRows = state.files.map((file, index) => `
     <div class="file-row">
       <span class="file-name">${escapeText(file.name)}</span>
-      <span class="file-count">${file.questions.length} câu</span>
+      <span class="file-count">${file.questions.length} câu${file.correctionCount ? ` · sửa ${file.correctionCount} từ` : ""}</span>
       <button class="icon-button" type="button" data-remove-file="${index}" aria-label="Xóa ${escapeText(file.name)}">×</button>
     </div>`).join("");
   const warnings = state.files.flatMap((file) => file.warnings.map((warning) => `${file.name}: ${warning}`));
@@ -112,7 +125,8 @@ function renderHome() {
         <div class="upload-zone">
           <div class="upload-icon" aria-hidden="true">↥</div>
           <button class="button button-primary" id="choose-files" type="button">Chọn file Word</button>
-          <p>Hỗ trợ .docx · Tệp được đọc cục bộ, không tải lên máy chủ</p>
+          <p>Hỗ trợ .docx · Đề được xử lý trên thiết bị, không tải lên máy chủ</p>
+          <p class="subtle">Tự sửa lỗi chính tả có gợi ý duy nhất; file Word gốc không thay đổi.</p>
         </div>
         <div class="file-list">${fileRows || '<p class="file-empty">Chưa có file nào được chọn.</p>'}</div>
         <div class="total-count"><span>Tổng số câu hợp lệ</span><strong>${total} câu</strong></div>
@@ -161,18 +175,29 @@ fileInput.addEventListener("change", async (event) => {
   event.currentTarget.value = "";
   if (!files.length) return;
   notify(`Đang đọc ${files.length} file Word…`);
+  let spellchecker;
+  try {
+    spellchecker = await getVietnameseSpellchecker();
+  } catch (error) {
+    notify(`Không thể nạp đề: ${error.message || "Không tải được từ điển chính tả."}`);
+    return;
+  }
+  let imported = 0;
   for (const file of files) {
     try {
       if (!file.name.toLowerCase().endsWith(".docx")) {
         throw new Error("Chỉ hỗ trợ .docx. Hãy mở file .doc bằng Word và lưu lại dưới dạng .docx.");
       }
       const { questions, warnings } = await parseDocx(file);
-      state.files.push({ name: file.name, size: file.size, questions, warnings });
+      const correctionCount = questions.reduce((sum, question) => sum + spellchecker.correctQuestion(question), 0);
+      state.files.push({ name: file.name, size: file.size, questions, warnings, correctionCount });
+      imported += 1;
     } catch (error) {
       notify(`${file.name}: ${error.message || "Không đọc được file."}`);
     }
   }
   renderHome();
+  if (imported) notify(`Đã nạp ${imported} file; tự sửa ${state.files.slice(-imported).reduce((sum, file) => sum + file.correctionCount, 0)} từ có gợi ý duy nhất.`);
 });
 
 function normalizeText(text) {

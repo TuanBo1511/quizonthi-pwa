@@ -1,6 +1,6 @@
 # Quizonthi
 
-Quizonthi is a browser-based quiz app that reads `.docx` files locally and can be installed as a Progressive Web App (PWA). It does not upload documents or answers to a server.
+Quizonthi is a browser-based quiz app that reads `.docx` files locally and can be installed as a Progressive Web App (PWA). It does not upload documents or answers to a server. Offline spelling correction fixes a small set of common typos and words with exactly one close dictionary match; ambiguous and unknown words are left unchanged.
 
 ## Run locally
 
@@ -24,3 +24,5 @@ Host these files at an HTTPS address, open that address in Safari on the iPhone,
 - Optional `Giải thích:` text, images in question/answer/explanation paragraphs, and paragraphs inside tables
 
 The app supports shuffling, adjustable 0–5 second auto-advance, light/dark appearance, a hideable question index, keyboard navigation, short correct/incorrect answer tones, review, scoring, and retrying missed or unanswered questions. During a quiz, use **Cài đặt** in the top bar to change the auto-advance delay, appearance, or question index visibility. Image conversion from unsupported Word formats may not be available in the browser.
+
+The Vietnamese word list is from [Street Side Software's cspell-dicts](https://github.com/streetsidesoftware/cspell-dicts/tree/main/dictionaries/vi_VN), licensed under the MIT License; its license is included at `spellcheck/LICENSE`. Spelling corrections are best-effort and do not modify the original Word file.
