@@ -139,6 +139,8 @@ function renderHome() {
   state.screen = "home";
   submitButton.hidden = true;
   settingsButton.hidden = false;
+  settingsButton.style.order = "";
+  submitButton.style.order = "";
   cancelTimer();
   updateChromeLanguage();
   const total = totalQuestions();
@@ -617,6 +619,8 @@ function renderQuiz() {
   state.screen = "quiz";
   submitButton.hidden = state.review;
   settingsButton.hidden = false;
+  settingsButton.style.order = "0";
+  submitButton.style.order = "1";
   cancelTimer();
   updateChromeLanguage();
   const session = state.session;
@@ -803,12 +807,14 @@ function openSettings() {
           <span class="setting-switch-track" aria-hidden="true"><span class="setting-switch-thumb"></span></span>
         </label>
       </div>
-      <div>
-        <label class="field-label" for="quiz-theme">${tr("Giao diện", "Theme")}</label>
-        <select id="quiz-theme" class="select">
-          <option value="light" ${state.settings.theme === "light" ? "selected" : ""}>${tr("Sáng", "Light")}</option>
-          <option value="dark" ${state.settings.theme === "dark" ? "selected" : ""}>${tr("Tối", "Dark")}</option>
-        </select>
+      <div class="setting-switch-row">
+        <span class="field-label">${tr("Giao diện tối", "Dark theme")}</span>
+        <label class="setting-switch">
+          <span class="setting-switch-status">${state.settings.theme === "dark" ? tr("Bật", "On") : tr("Tắt", "Off")}</span>
+          <input id="theme-enabled" class="setting-switch-input" type="checkbox" role="switch"
+            aria-label="${tr("Giao diện tối", "Dark theme")}" ${state.settings.theme === "dark" ? "checked" : ""}>
+          <span class="setting-switch-track" aria-hidden="true"><span class="setting-switch-thumb"></span></span>
+        </label>
       </div>
       <div>
         <label class="field-label" for="app-language">${tr("Ngôn ngữ", "Language")}</label>
@@ -844,16 +850,17 @@ function openSettings() {
   dialog.querySelector("#sound-enabled").addEventListener("change", (event) => {
     state.settings.soundEnabled = event.currentTarget.checked;
     localStorage.setItem("quizonthi-sound", String(state.settings.soundEnabled));
-    dialog.querySelector(".setting-switch-status").textContent = state.settings.soundEnabled
+    event.currentTarget.closest(".setting-switch-row").querySelector(".setting-switch-status").textContent = state.settings.soundEnabled
       ? tr("Bật", "On")
       : tr("Tắt", "Off");
   });
-  dialog.querySelector("#quiz-theme").addEventListener("change", (event) => {
-    const theme = event.currentTarget.value === "dark" ? "dark" : "light";
+  dialog.querySelector("#theme-enabled").addEventListener("change", (event) => {
+    const theme = event.currentTarget.checked ? "dark" : "light";
     state.settings.theme = theme;
     document.body.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#0b1220" : "#eff6ff";
     localStorage.setItem("quizonthi-theme", theme);
+    event.currentTarget.closest(".setting-switch-row").querySelector(".setting-switch-status").textContent = theme === "dark" ? tr("Bật", "On") : tr("Tắt", "Off");
   });
   dialog.querySelector("#app-language").addEventListener("change", (event) => {
     state.settings.language = event.currentTarget.value === "en" ? "en" : "vi";
@@ -1047,6 +1054,8 @@ function renderResult() {
   state.screen = "result";
   submitButton.hidden = true;
   settingsButton.hidden = false;
+  settingsButton.style.order = "";
+  submitButton.style.order = "";
   updateChromeLanguage();
   const session = state.session;
   const count = session.questions.length;
