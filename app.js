@@ -850,6 +850,14 @@ installButton.addEventListener("click", async () => {
   }
 });
 
+document.querySelector(".brand").addEventListener("click", (event) => {
+  if (state.screen === "home") return;
+  event.preventDefault();
+  if (window.confirm("Bạn có muốn quay về trang chủ không? Tiến độ bài làm hiện tại sẽ bị mất.")) {
+    renderHome();
+  }
+});
+
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(() => {
     notify("Chế độ ngoại tuyến chưa bật được. Hãy mở ứng dụng qua HTTPS hoặc localhost.");
