@@ -702,7 +702,6 @@ function renderQuiz() {
     document.body.append(dialog);
     dialog.showModal();
   }));
-  if (!state.review && answer !== null && session.autoAdvance > 0) startAutoAdvance();
 }
 
 function openQuizSettings() {
@@ -838,6 +837,7 @@ function chooseOption(index) {
   state.session.firstTryCorrect[state.questionIndex] = index === q.correct;
   playAnswerSound(index === q.correct);
   renderQuiz();
+  if (state.session.autoAdvance > 0) startAutoAdvance();
 }
 
 function setReviewFilter(filter) {
