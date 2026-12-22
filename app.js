@@ -86,7 +86,7 @@ function playAnswerSound(isCorrect) {
   if (!answerAudioContext) answerAudioContext = new AudioContextClass();
   const context = answerAudioContext;
   const note = isCorrect
-    ? { frequency: 1046.5, duration: 0.38, partials: [[1, 0.052], [2, 0.012], [3, 0.003]] }
+    ? { frequency: 1568, duration: 0.38, partials: [[1, 0.052], [2, 0.012], [3, 0.003]] }
     : { frequency: 220, duration: 0.2, partials: [[1, 0.065], [2.4, 0.018]] };
   const play = () => {
     const now = context.currentTime;
